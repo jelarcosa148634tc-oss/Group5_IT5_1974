@@ -1,471 +1,361 @@
-
-import sqlite3
 import html
+import sqlite3
 import streamlit as st
 
 from database import (
-    get_all_services,
     add_service,
+    deactivate_service,
+    get_all_services,
     update_service,
-    deactivate_service
 )
 
 
 def render():
-
-    st.markdown("""
-    <style>
-
-    .stApp {
-        background-color: #F8F7FC;
-    }
-
-    .main .block-container {
-        max-width: 1200px;
-        padding-top: 2rem;
-        padding-bottom: 3rem;
-    }
-
-    section[data-testid="stSidebar"] {
-        background-color: #45216B;
-    }
-
-    section[data-testid="stSidebar"] p,
-    section[data-testid="stSidebar"] label,
-    section[data-testid="stSidebar"] span {
-        color: #FFFFFF !important;
-    }
-
-    section[data-testid="stSidebar"] [data-testid="stRadio"] label {
-        color: #FFFFFF !important;
-    }
-
-    section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
-        color: #45216B !important;
-        background-color: #FFFFFF !important;
-        border-radius: 12px;
-    }
-
-    section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) p,
-    section[data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) span {
-        color: #45216B !important;
-    }
-
-    section[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"] {
-        background-color: #FFFFFF !important;
-        border-radius: 9px;
-    }
-
-    section[data-testid="stSidebar"] [data-testid="stSelectbox"] div[data-baseweb="select"] * {
-        color: #352442 !important;
-    }
-
-    .page-header {
-        background: linear-gradient(110deg, #45216B, #8057AD);
-        padding: 32px;
-        border-radius: 18px;
-        margin-bottom: 25px;
-        box-shadow: 0 5px 15px rgba(69, 33, 107, 0.12);
-    }
-
-    .page-header h1 {
-        color: #FFFFFF !important;
-        font-size: 30px;
-        font-weight: 800;
-        margin: 0;
-    }
-
-    .page-header p {
-        color: #FFFFFF !important;
-        font-size: 15px;
-        margin-top: 10px;
-        margin-bottom: 0;
-    }
-
-    .section-title {
-        color: #45216B !important;
-        font-size: 22px;
-        font-weight: 800;
-        margin-top: 15px;
-        margin-bottom: 15px;
-    }
-
-    .service-name {
-        color: #45216B !important;
-        font-size: 21px;
-        font-weight: 800;
-        margin-bottom: 8px;
-    }
-
-    .service-description {
-        color: #51445F !important;
-        font-size: 14px;
-        line-height: 1.6;
-        margin-bottom: 12px;
-    }
-
-    .service-price {
-        color: #6D28A8 !important;
-        font-size: 23px;
-        font-weight: 800;
-    }
-
-    .service-unit {
-        color: #62566F !important;
-        font-size: 12px;
-    }
-
-    .status-active {
-        display: inline-block;
-        background: #EDE4FA;
-        color: #542080 !important;
-        padding: 7px 14px;
-        border-radius: 20px;
-        font-size: 12px;
-        font-weight: 750;
-    }
-
-    .status-inactive {
-        display: inline-block;
-        background: #EDE9F1;
-        color: #51445F !important;
-        padding: 7px 14px;
-        border-radius: 20px;
-        font-size: 12px;
-        font-weight: 750;
-    }
-
-    .stApp,
-    .stApp p,
-    .stApp label,
-    .stMarkdown p {
-        color: #352442;
-    }
-
-    h1, h2, h3 {
-        color: #45216B !important;
-    }
-
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #FFFFFF;
-        border: 1px solid #E8DDF5;
-        border-radius: 16px;
-    }
-
-    div[data-testid="stForm"] {
-        background-color: #FFFFFF;
-        border: 1px solid #E8DDF5;
-        border-radius: 15px;
-        padding: 22px;
-    }
-
-    .stTextInput label,
-    .stTextArea label,
-    .stNumberInput label {
-        color: #45216B !important;
-        font-weight: 700 !important;
-    }
-
-    .stTextInput input,
-    .stTextArea textarea,
-    .stNumberInput input {
-        color: #352442 !important;
-        background-color: #FFFFFF !important;
-        border: 1px solid #DCC9F0;
-        border-radius: 9px;
-    }
-
-    div.stButton > button,
-    div.stFormSubmitButton > button {
-        background-color: #6D28A8;
-        color: #FFFFFF !important;
-        border: 1px solid #6D28A8;
-        border-radius: 10px;
-        font-weight: 700;
-    }
-
-    div.stButton > button:hover,
-    div.stFormSubmitButton > button:hover {
-        background-color: #45216B;
-        color: #FFFFFF !important;
-        border-color: #45216B;
-    }
-
-    div[data-testid="stExpander"] {
-        background-color: #FFFFFF;
-        border: 1px solid #E8DDF5;
-        border-radius: 12px;
-    }
-
-    div[data-testid="stExpander"] summary {
-        color: #45216B !important;
-        font-weight: 700;
-    }
-
-    div[data-testid="stMetric"] {
-        background-color: #FFFFFF;
-        border: 1px solid #E8DDF5;
-        border-radius: 14px;
-        padding: 17px;
-    }
-
-    div[data-testid="stMetricLabel"] {
-        color: #51445F !important;
-    }
-
-    div[data-testid="stMetricValue"] {
-        color: #45216B !important;
-        font-weight: 800;
-    }
-
-    hr {
-        border-color: #E8DDF5;
-    }
-
-    </style>
-    """, unsafe_allow_html=True)
-
-    st.markdown("""
-    <div class="page-header">
-        <h1>🧼 Manage Laundry Services</h1>
-        <p>
-            Add, edit, and manage the laundry services
-            offered by FreshFold.
-        </p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    services = get_all_services() or []
-
-    active_services = [
-        service for service in services if service[4]
-    ]
-
-    inactive_services = [
-        service for service in services if not service[4]
-    ]
-
     st.markdown(
-        '<div class="section-title">📊 Service Overview</div>',
-        unsafe_allow_html=True
+        """
+        <style>
+        .stApp {
+            background-color: #F8F7FC;
+            color: #2D1548;
+        }
+
+        [data-testid="stSidebar"] {
+            background-color: #45216B;
+        }
+
+        [data-testid="stSidebar"] label,
+        [data-testid="stSidebar"] p,
+        [data-testid="stSidebar"] h1,
+        [data-testid="stSidebar"] h2,
+        [data-testid="stSidebar"] h3,
+        [data-testid="stSidebar"] span,
+        [data-testid="stSidebar"] small,
+        [data-testid="stSidebar"] div {
+            opacity: 1 !important;
+        }
+
+        [data-testid="stSidebar"] label,
+        [data-testid="stSidebar"] p,
+        [data-testid="stSidebar"] h1,
+        [data-testid="stSidebar"] h2,
+        [data-testid="stSidebar"] h3,
+        [data-testid="stSidebar"] span {
+            color: #FFFFFF !important;
+        }
+
+        [data-testid="stSidebar"] small,
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+            color: #C4B2D8 !important;
+            font-size: 13px !important;
+            letter-spacing: 0.4px !important;
+            font-weight: 500 !important;
+        }
+
+        [data-testid="stSidebar"] div[data-baseweb="select"] > div {
+            background-color: #FFFFFF !important;
+            border-radius: 8px !important;
+            border: 1px solid #D8C7EE !important;
+        }
+
+        [data-testid="stSidebar"] div[data-baseweb="select"] span,
+        [data-testid="stSidebar"] div[data-baseweb="select"] div {
+            color: #2D1548 !important;
+            font-weight: 600 !important;
+            font-size: 14px !important;
+        }
+
+        ul[role="listbox"] li,
+        ul[role="listbox"] li span {
+            color: #2D1548 !important;
+            background-color: #FFFFFF !important;
+        }
+
+        [data-testid="stSidebar"] div[role="radiogroup"] label {
+            background-color: transparent !important;
+            padding: 8px 12px !important;
+            border-radius: 8px !important;
+            margin-bottom: 4px !important;
+        }
+
+        [data-testid="stSidebar"] div[role="radiogroup"] label p {
+            color: #FFFFFF !important;
+            font-size: 15px !important;
+            font-weight: 500 !important;
+        }
+
+        [data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
+            background-color: #FFFFFF !important;
+        }
+
+        [data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) p {
+            color: #45216B !important;
+            font-weight: 700 !important;
+        }
+
+        div.service-header {
+            background: linear-gradient(135deg, #45216B, #7B52AB);
+            padding: 30px;
+            border-radius: 15px;
+            color: #FFFFFF !important;
+            margin-bottom: 25px;
+        }
+
+        div.service-header h1 {
+            color: #FFFFFF !important;
+            font-size: 2rem !important;
+            font-weight: 700 !important;
+            margin: 0 0 8px 0 !important;
+        }
+
+        div.service-header p {
+            color: #C4B2D8 !important;
+            font-size: 1rem !important;
+            font-weight: 500 !important;
+            opacity: 1 !important;
+            margin: 0 !important;
+        }
+
+        h2, h3 {
+            color: #2D1548 !important;
+            font-weight: 700 !important;
+        }
+
+        label, .stMarkdown p {
+            color: #2D1548 !important;
+            font-size: 15px !important;
+        }
+
+        .service-name {
+            color: #45216B;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .service-description {
+            color: #555555;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .service-price {
+            color: #6D28A8;
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        div.stButton > button,
+        div[data-testid="stFormSubmitButton"] > button {
+            background-color: #6D28A8 !important;
+            color: #FFFFFF !important;
+            border: none !important;
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+            font-size: 15px !important;
+        }
+
+        div.stButton > button:hover,
+        div[data-testid="stFormSubmitButton"] > button:hover {
+            background-color: #45216B !important;
+            color: #FFFFFF !important;
+        }
+
+        div[data-testid="stMetric"] {
+            background-color: #FFFFFF;
+            border: 1px solid #E8DDF5;
+            padding: 18px;
+            border-radius: 12px;
+        }
+
+        div[data-testid="stMetric"] label {
+            color: #555555 !important;
+            font-size: 14px !important;
+        }
+
+        div[data-testid="stMetricValue"] {
+            color: #45216B !important;
+            font-size: 28px !important;
+            font-weight: 700 !important;
+        }
+
+        div[data-testid="stVerticalBlockBorderWrapper"],
+        div[data-testid="stExpander"] {
+            background-color: #FFFFFF;
+            border: 1px solid #E8DDF5;
+            border-radius: 12px;
+        }
+
+        input, textarea {
+            color: #2D1548 !important;
+            background-color: #FFFFFF !important;
+            font-size: 15px !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
     )
 
+    st.markdown(
+        """
+        <div class="service-header">
+            <h1>🧼 Manage Laundry Services</h1>
+            <p>Add, edit, and manage the laundry services offered by FreshFold.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    try:
+        services = get_all_services() or []
+    except sqlite3.Error as error:
+        st.error(f"Unable to load services: {error}")
+        return
+
+    active_services = [service for service in services if service[4]]
+    inactive_services = [service for service in services if not service[4]]
+
     col1, col2, col3 = st.columns(3)
-
-    with col1:
-        st.metric("Total Services", len(services))
-
-    with col2:
-        st.metric("Active Services", len(active_services))
-
-    with col3:
-        st.metric("Inactive Services", len(inactive_services))
+    col1.metric("Total Services", len(services))
+    col2.metric("Active Services", len(active_services))
+    col3.metric("Inactive Services", len(inactive_services))
 
     st.divider()
 
-    st.markdown(
-        '<div class="section-title">➕ Add New Service</div>',
-        unsafe_allow_html=True
-    )
+    st.subheader("➕ Add New Service")
 
     with st.form("add_service_form", clear_on_submit=True):
-
         service_name = st.text_input(
             "Service Name",
-            placeholder="Enter service name"
+            placeholder="Enter service name",
         )
 
         description = st.text_area(
-            "Service Description",
-            placeholder="Enter service description..."
+            "Description",
+            placeholder="Enter service description",
         )
 
         price = st.number_input(
-            "Price per Kilogram (₱)",
-            min_value=1.0,
+            "Price per KG (₱)",
+            min_value=0.0,
             value=55.0,
-            step=5.0
+            step=5.0,
         )
 
         submitted = st.form_submit_button(
-            "＋ Add Service",
-            type="primary",
-            use_container_width=True
+            "Add Service",
+            use_container_width=True,
         )
 
-    if submitted:
-
-        if not service_name.strip():
-            st.error("Please enter a service name.")
-
-        else:
-            try:
-                add_service(
-                    service_name.strip(),
-                    description.strip(),
-                    price
-                )
-
-                st.success("New laundry service added successfully!")
-                st.rerun()
-
-            except sqlite3.IntegrityError:
-                st.error("A service with this name already exists.")
-
-            except Exception as e:
-                st.error(f"Unable to add service: {e}")
+        if submitted:
+            if not service_name.strip():
+                st.warning("Please enter a service name.")
+            else:
+                try:
+                    add_service(
+                        service_name.strip(),
+                        description.strip(),
+                        price,
+                    )
+                    st.success("Service added successfully!")
+                    st.rerun()
+                except sqlite3.IntegrityError:
+                    st.error("This service may already exist.")
+                except sqlite3.Error as error:
+                    st.error(f"Database error: {error}")
 
     st.divider()
 
-    st.markdown(
-        '<div class="section-title">📋 Existing Services</div>',
-        unsafe_allow_html=True
+    st.subheader("📋 Laundry Services")
+
+    search = st.text_input(
+        "🔍 Search Service",
+        placeholder="Search by service name...",
     )
 
-    if not services:
-        st.info("No laundry services have been added yet.")
+    filtered_services = [
+        service
+        for service in services
+        if search.lower() in str(service[1]).lower()
+    ]
 
-    else:
+    if not filtered_services:
+        st.info("No services found.")
+        return
 
-        search = st.text_input(
-            "🔍 Search Services",
-            placeholder="Search by service name..."
-        )
+    for service in filtered_services:
+        service_id = service[0]
+        name = service[1]
+        description = service[2]
+        price = service[3]
+        is_active = service[4]
 
-        filtered_services = [
-            service for service in services
-            if search.lower() in str(service[1]).lower()
-        ]
+        status = "🟢 Active" if is_active else "🔴 Inactive"
 
-        if not filtered_services:
-            st.warning("No matching services found.")
-
-        for service in filtered_services:
-
-            service_id = service[0]
-            name = service[1]
-            description = service[2]
-            service_price = service[3]
-            active = service[4]
-
-            safe_name = html.escape(str(name))
-            safe_description = html.escape(
-                str(description or "No description available.")
+        with st.container(border=True):
+            st.markdown(
+                f"""
+                <div class="service-name">{html.escape(str(name))}</div>
+                <div class="service-description">{html.escape(str(description or "No description"))}</div>
+                <div class="service-price">₱{float(price):,.2f} / kg</div>
+                <div style="font-size: 14px; font-weight: 600; color: #2D1548;">{status}</div>
+                """,
+                unsafe_allow_html=True,
             )
 
-            with st.container(border=True):
-
-                col1, col2 = st.columns([3, 1])
-
-                with col1:
-                    st.markdown(
-                        f"""
-                        <div class="service-name">
-                            🧺 {safe_name}
-                        </div>
-                        <div class="service-description">
-                            {safe_description}
-                        </div>
-                        <div class="service-price">
-                            ₱{float(service_price):,.2f}
-                        </div>
-                        <div class="service-unit">
-                            Price per kilogram
-                        </div>
-                        """,
-                        unsafe_allow_html=True
+            with st.expander("✏️ Edit Service"):
+                with st.form(f"edit_service_{service_id}"):
+                    new_name = st.text_input(
+                        "Service Name",
+                        value=str(name),
                     )
 
-                with col2:
+                    new_description = st.text_area(
+                        "Description",
+                        value=str(description or ""),
+                    )
 
-                    if active:
-                        st.markdown(
-                            '<span class="status-active">● ACTIVE</span>',
-                            unsafe_allow_html=True
-                        )
-                    else:
-                        st.markdown(
-                            '<span class="status-inactive">● INACTIVE</span>',
-                            unsafe_allow_html=True
-                        )
+                    new_price = st.number_input(
+                        "Price per KG (₱)",
+                        min_value=0.0,
+                        value=float(price),
+                        step=5.0,
+                        key=f"price_{service_id}",
+                    )
 
-                with st.expander("✏️ Edit Service"):
+                    save_changes = st.form_submit_button(
+                        "Save Changes",
+                        use_container_width=True,
+                    )
 
-                    with st.form(f"edit_service_{service_id}"):
-
-                        new_name = st.text_input(
-                            "Service Name",
-                            value=name
-                        )
-
-                        new_description = st.text_area(
-                            "Service Description",
-                            value=description or ""
-                        )
-
-                        new_price = st.number_input(
-                            "Price per Kilogram (₱)",
-                            min_value=1.0,
-                            value=float(service_price),
-                            step=5.0
-                        )
-
-                        update_button = st.form_submit_button(
-                            "💾 Save Changes",
-                            use_container_width=True
-                        )
-
-                    if update_button:
-
+                    if save_changes:
                         if not new_name.strip():
-                            st.error("Service name cannot be empty.")
-
+                            st.warning("Service name cannot be empty.")
                         else:
                             try:
                                 update_service(
                                     service_id,
                                     new_name.strip(),
                                     new_description.strip(),
-                                    new_price
+                                    new_price,
                                 )
-
                                 st.success("Service updated successfully!")
                                 st.rerun()
+                            except sqlite3.Error as error:
+                                st.error(f"Unable to update service: {error}")
 
-                            except sqlite3.IntegrityError:
-                                st.error(
-                                    "Another service already uses that name."
-                                )
-
-                            except Exception as e:
-                                st.error(f"Unable to update service: {e}")
-
-                if active:
-
-                    if st.button(
-                        "Deactivate Service",
-                        key=f"deactivate_{service_id}",
-                        use_container_width=True
-                    ):
-                        try:
-                            deactivate_service(service_id)
-                            st.success("Service deactivated successfully!")
-                            st.rerun()
-
-                        except Exception as e:
-                            st.error(f"Unable to deactivate service: {e}")
+            if is_active:
+                if st.button(
+                    "Deactivate Service",
+                    key=f"deactivate_{service_id}",
+                    use_container_width=True,
+                ):
+                    try:
+                        deactivate_service(service_id)
+                        st.success("Service deactivated successfully!")
+                        st.rerun()
+                    except sqlite3.Error as error:
+                        st.error(f"Unable to deactivate service: {error}")
 
     st.divider()
-
-    st.markdown("""
-    <div style="
-        text-align:center;
-        color:#62566F;
-        font-size:13px;
-        padding:15px;
-    ">
-        🧺 FreshFold Laundry Management System
-        <br>
-        Manage your laundry services with ease.
-    </div>
-    """, unsafe_allow_html=True)
+    st.caption("© FreshFold Laundry Management System")
