@@ -1,4 +1,3 @@
-
 import streamlit as st
 
 
@@ -18,12 +17,12 @@ def load_styles():
         }
 
         .stApp {
-            background-color: #F3F5F8;
+            background-color: #E6F1FA !important;
         }
 
         h1, h2, h3 {
             font-family: 'Manrope', sans-serif;
-            color: #10132F;
+            color: #092342 !important;
             letter-spacing: -0.02em;
         }
 
@@ -36,86 +35,83 @@ def load_styles():
         /* SIDEBAR */
 
         [data-testid="stSidebar"] {
-            background-color: #ECEFF4;
-            border-right: 1px solid #E0E5ED;
+            background: linear-gradient(180deg, #D5E6F5 0%, #EBF3FA 100%) !important;
+            border-right: 1px solid #BDD6EC;
         }
 
         [data-testid="stSidebar"] * {
-            color: #252B40;
-        }
-
-        [data-testid="stSidebar"] h1,
-        [data-testid="stSidebar"] h2,
-        [data-testid="stSidebar"] h3 {
-            color: #10132F;
+            color: #0F294A;
         }
 
         /* SIDEBAR NAVIGATION */
 
-        [data-testid="stSidebar"] 
-        div[role="radiogroup"] {
-            gap: 7px;
+        [data-testid="stSidebar"] div[role="radiogroup"] {
+            gap: 8px;
         }
 
-        [data-testid="stSidebar"] 
-        div[role="radiogroup"] label {
-            background-color: transparent;
-            padding: 10px 13px;
-            border-radius: 10px;
+        [data-testid="stSidebar"] div[role="radiogroup"] label {
+            background-color: rgba(255, 255, 255, 0.45);
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: 1px solid transparent;
             transition: 0.2s ease;
         }
 
-        [data-testid="stSidebar"] 
-        div[role="radiogroup"] label:hover {
-            background-color: #DDE8F5;
+        [data-testid="stSidebar"] div[role="radiogroup"] label:hover {
+            background-color: #FFFFFF;
+            border-color: #7DD3FC;
         }
 
-        [data-testid="stSidebar"] 
-        div[role="radiogroup"] label:has(input:checked) {
-            background-color: #FFFFFF;
-            box-shadow: 0 2px 8px rgba(16, 19, 47, 0.08);
-            color: #168BD2;
+        [data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
+            background: linear-gradient(90deg, #BCEAF3 0%, #DFF6FA 100%) !important;
+            border: 1.5px solid #22B8CF !important;
+            box-shadow: 0 4px 12px rgba(0, 150, 199, 0.16);
+            color: #092342 !important;
             font-weight: 700;
         }
 
         /* HERO SECTION */
 
         .hero {
-            background: linear-gradient(
-                120deg,
-                #10132F,
-                #164B82
-            );
-            padding: 36px;
-            border-radius: 20px;
+            background: linear-gradient(135deg, #092342 0%, #113866 65%, #1D5BA3 100%);
+            padding: 36px 42px;
+            border-radius: 18px;
             color: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 12px 28px rgba(9, 35, 66, 0.18);
         }
 
         .hero h1 {
-            color: white;
+            color: #FFFFFF !important;
             font-size: 2.2rem;
+            margin-bottom: 6px;
         }
 
         .hero p {
-            color: #D8EAFB;
+            color: #D0E2F5;
+            margin: 0;
         }
 
         /* METRIC CARDS */
 
         div[data-testid="stMetric"] {
             background-color: #FFFFFF;
-            border: 1px solid #E5EAF1;
+            border: 1.5px solid #BDD6EC;
+            border-top: 4px solid #168BD2;
             padding: 20px;
             border-radius: 16px;
-            box-shadow: 0 3px 12px rgba(16, 19, 47, 0.04);
+            box-shadow: 0 6px 16px rgba(15, 40, 70, 0.06);
         }
 
         div[data-testid="stMetricLabel"] {
-            color: #778196;
+            color: #475569;
+            font-weight: 600;
         }
 
         div[data-testid="stMetricValue"] {
-            color: #10132F;
+            color: #092342;
         }
 
         /* CONTENT CARDS */
@@ -123,7 +119,8 @@ def load_styles():
         div[data-testid="stVerticalBlockBorderWrapper"] {
             background-color: #FFFFFF;
             border-radius: 16px;
-            border-color: #E5EAF1;
+            border: 1px solid #BDD6EC;
+            box-shadow: 0 4px 14px rgba(15, 40, 70, 0.05);
         }
 
         /* BUTTONS */
@@ -135,13 +132,11 @@ def load_styles():
             border-radius: 10px;
             padding: 10px 18px;
             font-weight: 600;
-            transition: 0.2s ease;
         }
 
         div.stButton > button:hover {
             background-color: #106EAB;
             color: white;
-            border: none;
         }
 
         /* INPUTS */
@@ -153,7 +148,7 @@ def load_styles():
         /* DIVIDERS */
 
         hr {
-            border-color: #E0E5ED;
+            border-color: #DCE7F2;
         }
 
         </style>
