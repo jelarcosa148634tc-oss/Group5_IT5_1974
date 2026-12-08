@@ -385,8 +385,11 @@ def render():
 
         if submitted:
 
-            if not customer_name.strip():
-                st.error("Please enter your full name.")
+            if not first_name.strip():
+                st.error("Please enter your first name.")
+
+            elif not last_name.strip():
+                st.error("Please enter your last name.")
 
             elif not contact.strip():
                 st.error("Please enter your contact number.")
