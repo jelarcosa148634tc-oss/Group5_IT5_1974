@@ -1,7 +1,8 @@
 
 import streamlit as st
 import json
-from datetime import date
+import html
+from datetime import date, datetime
 
 from database import (
     get_orders,
@@ -625,6 +626,7 @@ def render_order_card(order, show_actions=False):
             show_cancel_dialog(order)
 
 
+
 def render(page="Active Orders"):
 
     orders = get_orders()
@@ -678,24 +680,211 @@ def render(page="Active Orders"):
         for order in payment_orders:
             render_order_card(order)
 
+    
     elif page == "Today's Order":
 
-        st.title("Today's Order")
-        st.caption(
-            "View laundry orders submitted today."
-        )
-
-        today = date.today().strftime("%Y-%m-%d")
+        today = date.today()
+        today_string = today.strftime("%Y-%m-%d")
 
         todays_orders = [
             order for order in orders
-            if str(order[9]).startswith(today)
+            if str(order[9]).startswith(today_string)
             and order[10] != "Cancelled"
         ]
 
-        if not todays_orders:
-            st.info("There are no orders submitted today.")
-            return
+        todays_orders.sort(
+            key=lambda order: str(order[9])
+        )
 
-        for order in todays_orders:
-            render_order_card(order)
+        queue_rows = []
+
+        for index, order in enumerate(todays_orders, start=1):
+
+            order_id = order[0]
+            service_name = html.escape(str(order[4]))
+            estimated_kg = float(order[5] or 0)
+
+            try:
+                submitted_time = datetime.strptime(
+                    str(order[9]),
+                    "%Y-%m-%d %I:%M %p"
+                ).strftime("%I:%M %p")
+
+            except ValueError:
+                submitted_time = str(order[9])
+
+            order_reference = f"IWYWH-{int(order_id):04d}"
+
+            queue_rows.append(f"""
+                <div class="queue-row">
+
+                    <div class="queue-details">
+
+                        <div class="queue-top">
+                            <span class="queue-number">
+                                {index:02d}
+                            </span>
+
+                            <span class="queue-reference">
+                                {order_reference}
+                            </span>
+                        </div>
+
+                        <div class="queue-service">
+                            {service_name} · {estimated_kg:.1f} kg
+                        </div>
+
+                    </div>
+
+                    <div class="queue-time">
+                        {html.escape(submitted_time)}
+                    </div>
+
+                </div>
+            """)
+
+        if not todays_orders:
+            st.info("There are no laundry orders submitted today.")
+
+        else:
+
+            queue_html = f"""
+            <style>
+
+                .queue-card {{
+                    background: #FFFFFF;
+                    border: 1px solid #C8E5DF;
+                    border-radius: 22px;
+                    overflow: hidden;
+                    margin-top: 10px;
+                }}
+
+                .queue-header {{
+                    background: #E2F0E5;
+                    padding: 24px 28px;
+                    border-bottom: 1px solid #C8E5DF;
+                }}
+
+                .queue-title {{
+                    color: #10132F;
+                    font-size: 23px;
+                    font-weight: 700;
+                }}
+
+                .queue-count {{
+                    color: #10132F;
+                    font-size: 16px;
+                    font-weight: 700;
+                    margin-top: 5px;
+                }}
+
+                .queue-row {{
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 15px;
+                    padding: 19px 28px;
+                    border-bottom: 1px solid #E2EFEB;
+                }}
+
+                .queue-row:last-child {{
+                    border-bottom: none;
+                }}
+
+                .queue-top {{
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                }}
+
+                .queue-number {{
+                    background: #E2F0E5;
+                    color: #238B57;
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 50%;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 13px;
+                    font-weight: 700;
+                }}
+
+                .queue-reference {{
+                    color: #10132F;
+                    font-size: 16px;
+                    font-weight: 700;
+                }}
+
+                .queue-service {{
+                    color: #52645F;
+                    font-size: 14px;
+                    margin: 8px 0 0 42px;
+                }}
+
+                .queue-status {{
+                    color: #238B57;
+                    font-size: 13px;
+                    font-weight: 700;
+                    margin: 5px 0 0 42px;
+                }}
+
+                .queue-time {{
+                    background: #EAF4F2;
+                    color: #176B70;
+                    padding: 9px 15px;
+                    border-radius: 25px;
+                    font-size: 14px;
+                    font-weight: 600;
+                    white-space: nowrap;
+                }}
+
+                .queue-footer {{
+                    background: #EAF4F2;
+                    padding: 16px 28px;
+                    color: #176B70;
+                    font-size: 13px;
+                }}
+
+                @media (max-width: 600px) {{
+                    .queue-row {{
+                        padding: 16px;
+                    }}
+
+                    .queue-header {{
+                        padding: 20px;
+                    }}
+
+                    .queue-time {{
+                        font-size: 12px;
+                        padding: 7px 10px;
+                    }}
+                }}
+
+            </style>
+
+            <div class="queue-card">
+
+                <div class="queue-header">
+
+                    <div class="queue-title">
+                        Today's Laundry Queue
+                    </div>
+
+                    <div class="queue-count">
+                        {len(todays_orders)} order(s) submitted today,
+                        {today.strftime('%A, %B')} {today.day}
+                    </div>
+
+                </div>
+
+                {''.join(queue_rows)}
+
+                <div class="queue-footer">
+                    Confirmed pickups only
+                </div>
+
+            </div>
+            """
+
+            st.html(queue_html)
