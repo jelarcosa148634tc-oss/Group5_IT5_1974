@@ -1,4 +1,3 @@
-
 import streamlit as st
 import base64
 from pathlib import Path
@@ -12,8 +11,6 @@ from pages import (
     my_orders
 )
 
-
-# PAGE CONFIGURATION
 st.set_page_config(
     page_title="I WISH YOU WASH HERE",
     page_icon="assets/IWISHYOUWASHHERE.jpg",
@@ -24,7 +21,6 @@ load_styles()
 initialize_db()
 
 
-# IMAGE LOADER
 def get_image_data(filename):
     image_path = Path("assets") / filename
 
@@ -38,24 +34,20 @@ def get_image_data(filename):
     return f"data:image/png;base64,{image_data}"
 
 
-# NAVIGATION CALLBACK
 def navigate_to(page):
     st.session_state["customer_navigation"] = page
 
 
-# DEFAULT PAGE
 if "customer_navigation" not in st.session_state:
     st.session_state["customer_navigation"] = "Dashboard"
 
 
-# SIDEBAR LOGO
 st.sidebar.image(
     "assets/IWISHYOUWASHHERE.jpg",
     width=180
 )
 
 
-# NAVIGATION ITEMS
 navigation_items = [
     ("Dashboard", "home.png"),
     ("New Laundry", "blue_add.png"),
@@ -64,22 +56,17 @@ navigation_items = [
     ("Today's Order", "red_clipboard.png")
 ]
 
-
-# NAVIGATION CSS
 css = """
 <style>
 
-/* REMOVE SIDEBAR DIVIDERS */
 [data-testid="stSidebar"] hr {
     display: none !important;
 }
 
-/* REMOVE NAVIGATION LABEL */
 [data-testid="stSidebar"] .stRadio > label {
     display: none !important;
 }
 
-/* REMOVE EXTRA BUTTON SPACING */
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
     gap: 0.35rem;
 }
@@ -101,12 +88,10 @@ for index, (label, filename) in enumerate(navigation_items):
     text_left = "48px" if index == 0 else "72px"
 
     css += f"""
-    /* NAVIGATION CONTAINER */
     .st-key-sidebar_nav_{index} {{
         width: 100%;
     }}
 
-    /* NAVIGATION BUTTON */
     .st-key-sidebar_nav_{index} button {{
         position: relative !important;
         width: 100% !important;
@@ -122,7 +107,6 @@ for index, (label, filename) in enumerate(navigation_items):
         transition: background-color 0.2s ease;
     }}
 
-    /* TEXT ALIGNMENT */
     .st-key-sidebar_nav_{index} button > div {{
         width: 100% !important;
         display: flex !important;
@@ -140,7 +124,6 @@ for index, (label, filename) in enumerate(navigation_items):
         margin: 0 !important;
     }}
 
-    /* HOVER EFFECT */
     .st-key-sidebar_nav_{index} button:hover {{
         background: #20294F !important;
     }}
@@ -149,13 +132,11 @@ for index, (label, filename) in enumerate(navigation_items):
         color: #FFFFFF !important;
     }}
 
-    /* ACTIVE ITEM HOVER */
     .st-key-sidebar_nav_{index} button:active {{
         background: #BFEAF5 !important;
     }}
     """
 
-    # NAVIGATION LOGO
     if image_data:
         css += f"""
         .st-key-sidebar_nav_{index} button::before {{
@@ -184,7 +165,6 @@ st.sidebar.markdown(
 )
 
 
-# DASHBOARD PARENT NAVIGATION
 st.sidebar.button(
     "Dashboard",
     key="sidebar_nav_0",
@@ -194,7 +174,6 @@ st.sidebar.button(
 )
 
 
-# INDENTED SUBNAVIGATION
 for index, (label, filename) in enumerate(
     navigation_items[1:],
     start=1
@@ -208,12 +187,8 @@ for index, (label, filename) in enumerate(
         args=(label,)
     )
 
-
-# CURRENT PAGE
 page = st.session_state["customer_navigation"]
 
-
-# PAGE ROUTING
 if page == "Dashboard":
 
     customer_dashboard.render()
@@ -228,4 +203,4 @@ elif page in [
     "Today's Order"
 ]:
 
-    my_orders.render()
+    my_orders.render(page)

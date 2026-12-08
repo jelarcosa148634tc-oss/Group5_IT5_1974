@@ -2,178 +2,438 @@
 import streamlit as st
 
 from database import get_services, create_order
-from utils.helpers import format_currency
 
 
 def render():
 
-    st.title("New Laundry")
-
-    st.caption(
-        "Place your laundry order online before bringing "
-        "your laundry to our shop."
-    )
-
-    st.info(
-        "Final laundry weight and price will be confirmed "
-        "by our staff when you bring your laundry to the shop."
-    )
+    st.title("New Laundry Order")
 
     services = get_services()
 
     if not services:
-        st.warning("No available services.")
+        st.warning("No available laundry services at the moment.")
         return
 
-    st.subheader("Customer Information")
+    service_ids = [service[0] for service in services]
 
-    customer_name = st.text_input(
-        "Full Name *",
-        placeholder="Enter your full name"
-    )
+    if st.session_state.get("selected_laundry_service") not in service_ids:
+        st.session_state.selected_laundry_service = services[0][0]
 
-    contact = st.text_input(
-        "Contact Number or Email",
-        placeholder="Enter your contact information"
-    )
+    addon_prices = {
+        "Extra Fabcon / Scent Booster": 20.00,
+        "Zonrox / Color-Safe Bleach": 20.00,
+        "Hypoallergenic / Baby Detergent": 35.00,
+        "Heavy Stain Pre-Treatment": 30.00,
+        "Mesh Laundry Bag Rental/Use": 25.00,
+        "Air-Dry / Hang Dry Only": 30.00,
+        "Eco-Bag / Reusable Laundry Bag": 50.00,
+        "Vacuum-Seal Packaging": 40.00
+    }
 
-    st.divider()
+    selected_addons = []
 
-    st.subheader("Service Type")
+    with st.container(key="new_laundry_card", border=True):
 
-    service = st.selectbox(
-        "Choose your laundry service",
-        services,
-        format_func=lambda s: (
-            f"{s[1]} - {format_currency(s[3])}/kg"
-        )
-    )
+        st.subheader("1. Customer Information")
 
-    estimated_weight = st.number_input(
-        "Estimated Laundry Weight (kg)",
-        min_value=0.5,
-        max_value=100.0,
-        value=3.0,
-        step=0.5
-    )
-
-    estimated_price = service[3] * estimated_weight
-
-    st.divider()
-
-    st.subheader("Washing Preferences")
-
-    separate_clothes = st.checkbox(
-        "Separate Whites and Colored Clothes"
-    )
-
-    detergent = st.selectbox(
-        "Detergent Preference",
-        [
-            "Standard",
-            "Hypoallergenic",
-            "Own Detergent"
-        ]
-    )
-
-    special_notes = st.text_area(
-        "Special Care Notes",
-        placeholder=(
-            "Enter special washing instructions "
-            "or fabric care requests."
-        )
-    )
-
-    st.divider()
-
-    st.subheader("Order Summary")
-
-    summary_col1, summary_col2 = st.columns(2)
-
-    with summary_col1:
-        st.metric(
-            "Estimated Weight",
-            f"{estimated_weight:.1f} kg"
+        customer_name = st.text_input(
+            "Full Name *",
+            placeholder="Enter your full name",
+            key="new_laundry_name"
         )
 
-    with summary_col2:
-        st.metric(
-            "Estimated Price",
-            format_currency(estimated_price)
+        contact = st.text_input(
+            "Contact Number *",
+            placeholder="Enter your mobile number",
+            key="new_laundry_contact"
         )
 
-    st.caption(
-        "This is only an estimated amount. "
-        "The final price will be updated after "
-        "staff weighs your laundry at the shop."
-    )
+        customer_location = st.text_input(
+            "Customer Location *",
+            placeholder="House No., Street, Barangay, Municipality",
+            key="new_laundry_location"
+        )
 
-    st.divider()
+        st.divider()
 
-    st.subheader("Payment Preference")
+        st.subheader("2. Select Laundry Service")
 
-    payment_method = st.radio(
-        "Preferred Payment Method",
-        ["Cash", "GCash", "Maya"],
-        horizontal=True
-    )
+        service_columns = st.columns(2)
 
-    st.caption(
-        "Payment will be made at the shop when "
-        "you bring your laundry. Selecting a method "
-        "does not complete a payment."
-    )
+        for index, service in enumerate(services):
 
-    st.divider()
+            service_id = service[0]
+            service_name = service[1]
+            description = service[2] or "Laundry service"
+            price = float(service[3])
 
-    submitted = st.button(
-        "Confirm Laundry Order",
-        use_container_width=True,
-        type="primary"
-    )
+            with service_columns[index % 2]:
 
-    if submitted:
-
-        if not customer_name.strip():
-
-            st.error("Please enter your full name.")
-
-        else:
-
-            preferences = [
-                f"Separate Whites and Colors: "
-                f"{'Yes' if separate_clothes else 'No'}",
-                f"Detergent Preference: {detergent}",
-                f"Payment Preference: {payment_method}"
-            ]
-
-            if special_notes.strip():
-                preferences.append(
-                    f"Special Care Notes: {special_notes.strip()}"
+                st.markdown(
+                    f"""
+                    <div style="
+                        background-color: #FFFFFF;
+                        border: 1px solid #DCE8EE;
+                        border-radius: 10px;
+                        padding: 15px;
+                        margin-bottom: 8px;
+                        min-height: 115px;
+                    ">
+                        <div style="
+                            color: #10132F;
+                            font-size: 17px;
+                            font-weight: 700;
+                        ">
+                            {service_name}
+                        </div>
+                        <div style="
+                            color: #64748B;
+                            font-size: 15px;
+                            margin-top: 6px;
+                        ">
+                            {description}
+                        </div>
+                        <div style="
+                            color: #168BD2;
+                            font-size: 17px;
+                            font-weight: 700;
+                            margin-top: 8px;
+                        ">
+                            ₱{price:,.2f} / kg
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True
                 )
 
-            order_notes = "\n".join(preferences)
+                is_selected = (
+                    st.session_state.selected_laundry_service == service_id
+                )
 
-            order_id = create_order(
-                customer_name=customer_name.strip(),
-                contact=contact.strip(),
-                service_id=service[0],
-                service_name=service[1],
-                estimated_kg=estimated_weight,
-                notes=order_notes
+                if st.button(
+                    "Selected" if is_selected else "Choose Service",
+                    key=f"choose_service_{service_id}",
+                    use_container_width=True,
+                    type="primary" if is_selected else "secondary"
+                ):
+                    st.session_state.selected_laundry_service = service_id
+                    st.rerun()
+
+        selected_service = next(
+            service for service in services
+            if service[0] == st.session_state.selected_laundry_service
+        )
+
+        st.divider()
+
+        st.subheader("3. Laundry Details")
+
+        estimated_weight = st.number_input(
+            "Estimated Laundry Weight (kg)",
+            min_value=0.5,
+            max_value=100.0,
+            value=3.0,
+            step=0.5
+        )
+
+        separate_whites_coloreds = st.checkbox(
+            "Separate white and colored clothes"
+        )
+
+        notes = st.text_area(
+            "Special Care Notes",
+            placeholder="Enter special instructions...",
+            height=85
+        )
+
+        st.divider()
+
+        st.subheader("4. Washing Preferences")
+
+        detergent_preference = st.selectbox(
+            "Detergent Preference",
+            ["Standard", "Hypoallergenic", "Own Detergent"]
+        )
+
+        st.divider()
+
+        st.subheader("5. Additional Services")
+        st.caption("Select the additional services you want.")
+
+        st.markdown("**Detergent & Fabric Conditioner Upgrades**")
+
+        fabcon = st.checkbox("Extra Fabcon / Scent Booster (+₱20)")
+        bleach = st.checkbox("Zonrox / Color-Safe Bleach (+₱20)")
+        baby_detergent = st.checkbox("Hypoallergenic / Baby Detergent (+₱35)")
+
+        if fabcon:
+            selected_addons.append({
+                "name": "Extra Fabcon / Scent Booster",
+                "price": 20.00,
+                "quantity": 1
+            })
+
+        if bleach:
+            selected_addons.append({
+                "name": "Zonrox / Color-Safe Bleach",
+                "price": 20.00,
+                "quantity": 1
+            })
+
+        if baby_detergent:
+            selected_addons.append({
+                "name": "Hypoallergenic / Baby Detergent",
+                "price": 35.00,
+                "quantity": 1
+            })
+
+        st.divider()
+
+        st.markdown("**Stain & Special Garment Care**")
+
+        stain = st.checkbox("Heavy Stain Pre-Treatment (+₱30)")
+        mesh = st.checkbox("Mesh Laundry Bag Rental/Use (+₱25)")
+        hanger = st.checkbox("Hanger Service")
+
+        if stain:
+            selected_addons.append({
+                "name": "Heavy Stain Pre-Treatment",
+                "price": 30.00,
+                "quantity": 1
+            })
+
+        if mesh:
+            selected_addons.append({
+                "name": "Mesh Laundry Bag Rental/Use",
+                "price": 25.00,
+                "quantity": 1
+            })
+
+        if hanger:
+
+            hanger_option = st.radio(
+                "Hanger Service Option",
+                ["Per Piece (+₱5 each)", "Per Load (+₱30)"]
             )
 
-            st.success(
-                "Your laundry order has been submitted!"
-            )
+            if hanger_option == "Per Piece (+₱5 each)":
 
-            st.markdown(
-                f"""
-                ### Order Reference
+                hanger_quantity = st.number_input(
+                    "Number of Clothes",
+                    min_value=1,
+                    max_value=100,
+                    value=1,
+                    step=1
+                )
 
-                **IWYWH-{order_id:04d}**
+                selected_addons.append({
+                    "name": "Hanger Service",
+                    "price": 5.00,
+                    "quantity": int(hanger_quantity)
+                })
 
-                Please bring your laundry to our shop
-                and present this reference number to our staff.
-                """
-            )
+            else:
+
+                selected_addons.append({
+                    "name": "Hanger Service",
+                    "price": 30.00,
+                    "quantity": 1
+                })
+
+        st.divider()
+
+        st.markdown("**Drying & Folding Preferences**")
+
+        air_dry = st.checkbox("Air-Dry / Hang Dry Only (+₱30)")
+        eco_bag = st.checkbox("Eco-Bag / Reusable Laundry Bag (+₱50)")
+        vacuum = st.checkbox("Vacuum-Seal Packaging (+₱40)")
+
+        if air_dry:
+            selected_addons.append({
+                "name": "Air-Dry / Hang Dry Only",
+                "price": 30.00,
+                "quantity": 1
+            })
+
+        if eco_bag:
+            selected_addons.append({
+                "name": "Eco-Bag / Reusable Laundry Bag",
+                "price": 50.00,
+                "quantity": 1
+            })
+
+        if vacuum:
+            selected_addons.append({
+                "name": "Vacuum-Seal Packaging",
+                "price": 40.00,
+                "quantity": 1
+            })
+
+        st.divider()
+
+        st.subheader("6. Payment Preference")
+
+        payment_preference = st.radio(
+            "Preferred Payment Method",
+            ["Cash", "GCash", "Maya"],
+            horizontal=True
+        )
+
+        st.markdown(
+            """
+            <p style="color: #000000; font-size: 16px;">
+                Payment will be completed at the shop after staff confirms
+                the actual laundry weight and final price.
+            </p>
+            """,
+            unsafe_allow_html=True
+        )
+        st.divider()
+
+        st.subheader("7. Order Summary")
+
+        service_price = float(selected_service[3])
+        service_total = estimated_weight * service_price
+
+        add_ons_total = sum(
+            item["price"] * item["quantity"]
+            for item in selected_addons
+        )
+
+        estimated_total = service_total + add_ons_total
+
+        st.write(f"**Service:** {selected_service[1]}")
+        st.write(f"**Estimated Weight:** {estimated_weight:.1f} kg")
+        st.write(f"**Service Amount:** ₱{service_total:,.2f}")
+
+        st.markdown("**Selected Add-ons:**")
+
+        if selected_addons:
+
+            for item in selected_addons:
+
+                item_total = item["price"] * item["quantity"]
+
+                st.write(
+                    f"- {item['name']} — ₱{item_total:,.2f}"
+                )
+
+        else:
+            st.caption("No add-ons selected.")
+
+        st.write(f"**Add-ons Total:** ₱{add_ons_total:,.2f}")
+
+        st.divider()
+
+        st.html(
+            f"""
+            <div style="
+                background-color: #10132F;
+                border-radius: 12px;
+                padding: 20px;
+                color: #FFFFFF;
+            ">
+                <div style="
+                    color: #FFFFFF;
+                    font-size: 16px;
+                ">
+                    Estimated Total
+                </div>
+
+                <div style="
+                    color: #FFFFFF;
+                    font-size: 32px;
+                    font-weight: 700;
+                    margin: 5px 0;
+                ">
+                    ₱{estimated_total:,.2f}
+                </div>
+
+                <div style="
+                    color: #FFFFFF;
+                    font-size: 14px;
+                ">
+                    Final amount will be confirmed by staff.
+                </div>
+            </div>
+            """
+        )
+
+        st.info(
+            "After submitting your online order, bring your laundry "
+            "to the shop and present your order reference."
+        )
+
+        submitted = st.button(
+            "Confirm Laundry Order",
+            type="primary",
+            use_container_width=True,
+            key="confirm_laundry_order"
+        )
+
+        if submitted:
+
+            if not customer_name.strip():
+                st.error("Please enter your full name.")
+
+            elif not contact.strip():
+                st.error("Please enter your contact number.")
+
+            elif not customer_location.strip():
+                st.error("Please enter your location.")
+
+            else:
+
+                try:
+
+                    order_id = create_order(
+                        customer_name=customer_name.strip(),
+                        contact=contact.strip(),
+                        service_id=selected_service[0],
+                        service_name=selected_service[1],
+                        estimated_kg=estimated_weight,
+                        notes=notes.strip(),
+                        separate_whites_coloreds=separate_whites_coloreds,
+                        detergent_preference=detergent_preference,
+                        payment_preference=payment_preference,
+                        customer_location=customer_location.strip(),
+                        add_ons=selected_addons
+                    )
+
+                    st.success("Your laundry order has been submitted!")
+
+                    st.markdown(
+                        f"""
+                        <div style="
+                            background-color: #FFFFFF;
+                            border: 1px solid #BFEAF5;
+                            border-radius: 12px;
+                            padding: 20px;
+                            text-align: center;
+                        ">
+                            <div style="color: #64748B;">
+                                Your Order Reference
+                            </div>
+                            <div style="
+                                color: #168BD2;
+                                font-size: 30px;
+                                font-weight: 700;
+                                margin: 8px 0;
+                            ">
+                                IWYWH-{order_id:04d}
+                            </div>
+                            <div style="color: #64748B; font-size: 15px;">
+                                Present this reference to our staff.
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+                    st.info(
+                        "Your payment is still unpaid. Staff will confirm "
+                        "the final price after weighing your laundry."
+                    )
+
+                except Exception as error:
+                    st.error(f"Unable to submit your order: {error}")
