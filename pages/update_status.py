@@ -1,17 +1,12 @@
+
 import streamlit as st
+
 from database import get_orders, update_order_status
-
-
-ORDER_STATUSES = [
-    "Processing",
-    "Ready for Pickup",
-    "Claimed"
-]
 
 
 def render():
 
-    st.title("🔄 Update Laundry Status")
+    st.title("Update Laundry Status")
 
     st.write(
         "Track and update the progress of customer laundry orders."
@@ -24,6 +19,7 @@ def render():
         if order[10] in [
             "Laundry Received",
             "Processing",
+            "Folding / Pressing",
             "Ready for Pickup"
         ]
     ]
@@ -38,9 +34,14 @@ def render():
         "Customer Order",
         active_orders,
         format_func=lambda order: (
-            f"FF-{order[0]:04d} | {order[1]} | {order[10]}"
+            f"IWYWH-{order[0]:04d} | "
+            f"{order[1]} | {order[10]}"
         )
     )
+
+    order_id = selected_order[0]
+    current_status = selected_order[10]
+    payment_status = selected_order[11]
 
     st.divider()
 
@@ -50,7 +51,7 @@ def render():
 
     with col1:
         st.write("**Order Reference**")
-        st.write(f"FF-{selected_order[0]:04d}")
+        st.write(f"IWYWH-{order_id:04d}")
 
         st.write("**Customer Name**")
         st.write(selected_order[1])
@@ -59,8 +60,8 @@ def render():
         st.write(selected_order[4])
 
     with col2:
-        st.write("**Current Status**")
-        st.info(selected_order[10])
+        st.write("**Current Laundry Status**")
+        st.info(current_status)
 
         st.write("**Actual Weight**")
         st.write(
@@ -70,29 +71,41 @@ def render():
         )
 
         st.write("**Payment Status**")
-        st.write(selected_order[11])
+        st.write(payment_status)
 
     st.divider()
 
-    st.subheader("Change Order Status")
-
-    current_status = selected_order[10]
+    st.subheader("Update Laundry Progress")
 
     if current_status == "Laundry Received":
+
+        if payment_status != "Paid":
+            st.warning(
+                "Payment must be completed before "
+                "washing and drying can begin."
+            )
+            return
+
         available_statuses = ["Processing"]
+
     elif current_status == "Processing":
+
+        available_statuses = ["Folding / Pressing"]
+
+    elif current_status == "Folding / Pressing":
+
         available_statuses = ["Ready for Pickup"]
-    else:
+
+    elif current_status == "Ready for Pickup":
+
         available_statuses = ["Claimed"]
 
-    if selected_order[11] != "Paid":
-        st.warning(
-            "This order must be paid before laundry processing can continue."
-        )
+    else:
+        st.info("This order cannot be updated at this stage.")
         return
 
     new_status = st.selectbox(
-        "New Status",
+        "Next Laundry Stage",
         available_statuses
     )
 
@@ -102,14 +115,11 @@ def render():
         use_container_width=True
     ):
 
-        update_order_status(
-            selected_order[0],
-            new_status
-        )
+        update_order_status(order_id, new_status)
 
         st.success(
-            f"Order FF-{selected_order[0]:04d} "
-            f"has been updated to {new_status}!"
+            f"IWYWH-{order_id:04d} has been updated to "
+            f"{new_status}."
         )
 
         st.rerun()
