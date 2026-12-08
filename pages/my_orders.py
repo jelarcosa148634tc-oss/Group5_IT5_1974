@@ -96,6 +96,8 @@ def render_progress_tracker(order):
     <div class="laundry-tracker">
     """
 
+    
+
 def get_addons(order):
 
     try:
@@ -105,6 +107,7 @@ def get_addons(order):
         pass
 
     return []
+
 
 
 
@@ -120,15 +123,18 @@ def render_progress_tracker(order):
     for index, stage in enumerate(TRACKER_STAGES):
 
         if is_completed or index < current_stage:
-            color = "#238B57"
+            background = "#238B57"
+            text_color = "#FFFFFF"
             symbol = "✓"
 
         elif index == current_stage:
-            color = "#E6AC25"
+            background = "#E6AC25"
+            text_color = "#10132F"
             symbol = str(index + 1)
 
         else:
-            color = "#AAB2BD"
+            background = "#D1D5DB"
+            text_color = "#10132F"
             symbol = str(index + 1)
 
         with columns[index]:
@@ -137,36 +143,35 @@ def render_progress_tracker(order):
                 f"""
                 <div style="text-align: center;">
                     <div style="
-                        width: 30px;
-                        height: 30px;
+                        width: 46px;
+                        height: 46px;
                         border-radius: 50%;
-                        background-color: {color};
-                        color: white;
+                        background-color: {background};
+                        color: {text_color};
                         display: flex;
                         align-items: center;
                         justify-content: center;
+                        font-size: 19px;
                         font-weight: 700;
-                        margin: 0 auto 8px auto;
+                        margin: 0 auto 10px auto;
                     ">
                         {symbol}
                     </div>
-                    <div style="
+                    <p style="
                         color: #10132F;
-                        font-size: 11px;
-                        font-weight: 600;
-                        line-height: 1.3;
+                        font-size: 14px;
+                        font-weight: 700;
+                        line-height: 1.4;
+                        margin: 0;
                     ">
                         {stage}
-                    </div>
+                    </p>
                 </div>
                 """,
                 unsafe_allow_html=True
             )
 
     st.divider()
-
-
-
 
 def render_edit_form(order):
 
@@ -346,11 +351,7 @@ def render_edit_form(order):
                     "This order can no longer be edited."
                 )
 
-        if st.button(
-            "Discard Changes",
-            key=f"discard_edit_{order_id}",
-            use_container_width=True
-        ):
+        if discarded:
             st.session_state[edit_key] = False
             st.rerun()
 
@@ -523,7 +524,20 @@ def render_order_card(order, show_actions=False):
             st.subheader(f"Order IWYWH-{order_id:04d}")
 
 
-        st.caption(f"Submitted: {created_at}")
+        st.markdown(
+            f"""
+            <p style="
+                font-size: 16px;
+                font-weight: 600;
+                color: #10132F;
+                margin-top: -5px;
+                margin-bottom: 15px;
+            ">
+                Submitted: {created_at}
+            </p>
+            """,
+            unsafe_allow_html=True
+        )
 
         if show_actions:
             render_progress_tracker(order)
@@ -618,8 +632,19 @@ def render(page="Active Orders"):
     if page == "Active Orders":
 
         st.title("Active Orders")
-        st.caption(
-            "Track the progress of your laundry orders."
+        st.markdown(
+            """
+            <p style="
+                font-size: 17px;
+                font-weight: 600;
+                color: #10132F;
+                margin-top: -8px;
+                margin-bottom: 20px;
+            ">
+                Track the progress of your laundry orders.
+            </p>
+            """,
+            unsafe_allow_html=True
         )
 
         active_orders = [
