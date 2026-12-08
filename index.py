@@ -144,8 +144,8 @@ for index, (label, filename) in enumerate(navigation_items):
         background: #BFEAF5 !important;
     }}
     """
-
-    if image_data:
+//
+    if image_data: 
         css += f"""
         .st-key-sidebar_nav_{index} button::before {{
             content: "";
