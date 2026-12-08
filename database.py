@@ -1,4 +1,5 @@
 import sqlite3
+import json
 from pathlib import Path
 
 
@@ -52,14 +53,12 @@ def initialize_db():
         ]
 
         new_columns = {
-            "separate_whites_coloreds":
-                "INTEGER DEFAULT 0",
-
-            "detergent_preference":
-                "TEXT DEFAULT 'Standard'",
-
-            "payment_preference":
-                "TEXT DEFAULT 'Cash'"
+            "separate_whites_coloreds": "INTEGER DEFAULT 0",
+            "detergent_preference": "TEXT DEFAULT 'Standard'",
+            "payment_preference": "TEXT DEFAULT 'Cash'",
+            "customer_location": "TEXT",
+            "add_ons": "TEXT DEFAULT '[]'",
+            "add_ons_total": "REAL DEFAULT 0"
         }
 
         for column_name, column_type in new_columns.items():
@@ -164,10 +163,23 @@ def create_order(
     notes,
     separate_whites_coloreds=False,
     detergent_preference="Standard",
-    payment_preference="Cash"
+    payment_preference="Cash",
+    customer_location="",
+    add_ons=None
 ):
 
     from datetime import datetime
+
+    if add_ons is None:
+        add_ons = []
+
+    add_ons_total = sum(
+        float(item.get("price", 0)) *
+        int(item.get("quantity", 1))
+        for item in add_ons
+    )
+
+    add_ons_json = json.dumps(add_ons)
 
     with connect() as conn:
 
@@ -182,9 +194,12 @@ def create_order(
                 created_at,
                 separate_whites_coloreds,
                 detergent_preference,
-                payment_preference
+                payment_preference,
+                customer_location,
+                add_ons,
+                add_ons_total
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             customer_name,
             contact,
@@ -195,7 +210,10 @@ def create_order(
             datetime.now().strftime("%Y-%m-%d %I:%M %p"),
             int(separate_whites_coloreds),
             detergent_preference,
-            payment_preference
+            payment_preference,
+            customer_location,
+            add_ons_json,
+            add_ons_total
         ))
 
         conn.commit()
