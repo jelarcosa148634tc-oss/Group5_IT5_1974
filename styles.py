@@ -16,8 +16,24 @@ def load_styles():
             font-family: 'DM Sans', sans-serif;
         }
 
-        .stApp {
-            background-color: #BFEAF5 !important;
+        .st-key-order_card_0,
+        [class*="st-key-order_card_"] {
+            background-color: #74c476 !important;
+            border: 1px solid #5DAE60 !important;
+            border-radius: 16px !important;
+        }
+
+        [class*="st-key-order_card_"] [data-testid="stVerticalBlock"] {
+            background-color: transparent !important;
+        }
+
+        [class*="st-key-order_card_"] h1,
+        [class*="st-key-order_card_"] h2,
+        [class*="st-key-order_card_"] h3,
+        [class*="st-key-order_card_"] p,
+        [class*="st-key-order_card_"] label,
+        [class*="st-key-order_card_"] span {
+            color: #10132F;
         }
 
         [data-testid="stAppViewContainer"],
@@ -249,6 +265,94 @@ def load_styles():
             color: #FFFFFF !important;
             border-color: #176B43 !important;
         }
+
+        [class*="st-key-edit_icon_"] button {
+            background-color: #F4C542 !important;
+            color: #10132F !important;
+            border: none !important;
+            border-radius: 8px !important;
+            width: 38px !important;
+            height: 38px !important;
+            min-height: 38px !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+        }
+
+        [class*="st-key-edit_icon_"] button:hover,
+        [class*="st-key-edit_icon_"] button:focus,
+        [class*="st-key-edit_icon_"] button:active {
+            background-color: #F4C542 !important;
+            color: #10132F !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        [class*="st-key-delete_icon_"] button {
+            background-color: #E74C3C !important;
+            color: white !important;
+            border: none !important;
+            border-radius: 8px !important;
+            width: 38px !important;
+            height: 38px !important;
+            min-height: 38px !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+        }
+
+        [class*="st-key-delete_icon_"] button:hover,
+        [class*="st-key-delete_icon_"] button:focus,
+        [class*="st-key-delete_icon_"] button:active {
+            background-color: #E74C3C !important;
+            color: white !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        [class*="st-key-order_card_"] [data-testid="stHorizontalBlock"]:has([class*="st-key-edit_icon_"]) {
+            justify-content: flex-end !important;
+            gap: 2px !important;
+        }
+
+        [class*="st-key-edit_icon_"],
+        [class*="st-key-delete_icon_"] {
+            width: 38px !important;
+            flex: 0 0 38px !important;
+        }
+
+        [class*="st-key-save_edit_"] button {
+            background: #74c476 !important;
+            background-color: #74c476 !important;
+            color: #10132F !important;
+            border: 1px solid #5DAE60 !important;
+            border-radius: 8px !important;
+            font-weight: 700 !important;
+        }
+
+        [class*="st-key-save_edit_"] button:hover,
+        [class*="st-key-save_edit_"] button:focus,
+        [class*="st-key-save_edit_"] button:active {
+            background: #5DAE60 !important;
+            color: #10132F !important;
+            border-color: #5DAE60 !important;
+        }
+
+        [class*="st-key-discard_edit_"] button {
+            background: #E74C3C !important;
+            background-color: #E74C3C !important;
+            color: #FFFFFF !important;
+            border: 1px solid #D6382B !important;
+            border-radius: 8px !important;
+            font-weight: 700 !important;
+        }
+
+        [class*="st-key-discard_edit_"] button:hover,
+        [class*="st-key-discard_edit_"] button:focus,
+        [class*="st-key-discard_edit_"] button:active {
+            background: #D6382B !important;
+            color: #FFFFFF !important;
+            border-color: #D6382B !important;
+        }
+
 
         </style>
     """, unsafe_allow_html=True)
