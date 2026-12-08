@@ -37,6 +37,13 @@ def get_image_data(filename):
 def navigate_to(page):
     st.session_state["customer_navigation"] = page
 
+    for key in list(st.session_state.keys()):
+
+        if key.startswith("edit_order_"):
+            st.session_state[key] = False
+
+        elif key.startswith("confirm_cancel_"):
+            st.session_state[key] = False
 
 if "customer_navigation" not in st.session_state:
     st.session_state["customer_navigation"] = "Dashboard"
