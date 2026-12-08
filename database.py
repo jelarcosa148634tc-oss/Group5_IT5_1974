@@ -168,6 +168,8 @@ def create_order(
     add_ons=None
 ):
 
+    
+
     from datetime import datetime
 
     if add_ons is None:
@@ -219,6 +221,88 @@ def create_order(
         conn.commit()
 
         return cursor.lastrowid
+
+def update_order(
+    order_id,
+    customer_name,
+    contact,
+    service_id,
+    service_name,
+    estimated_kg,
+    notes,
+    separate_whites_coloreds=False,
+    detergent_preference="Standard",
+    payment_preference="Cash",
+    customer_location="",
+    add_ons=None
+):
+
+    if add_ons is None:
+        add_ons = []
+
+    add_ons_total = sum(
+        float(item.get("price", 0)) *
+        int(item.get("quantity", 1))
+        for item in add_ons
+    )
+
+    add_ons_json = json.dumps(add_ons)
+
+    with connect() as conn:
+
+        cursor = conn.execute("""
+            UPDATE orders
+            SET customer_name = ?,
+                contact = ?,
+                service_id = ?,
+                service_name = ?,
+                estimated_kg = ?,
+                notes = ?,
+                separate_whites_coloreds = ?,
+                detergent_preference = ?,
+                payment_preference = ?,
+                customer_location = ?,
+                add_ons = ?,
+                add_ons_total = ?
+            WHERE id = ?
+            AND status = 'Online Order Submitted'
+            AND payment_status != 'Paid'
+        """, (
+            customer_name,
+            contact,
+            service_id,
+            service_name,
+            estimated_kg,
+            notes,
+            int(separate_whites_coloreds),
+            detergent_preference,
+            payment_preference,
+            customer_location,
+            add_ons_json,
+            add_ons_total,
+            order_id
+        ))
+
+        conn.commit()
+
+        return cursor.rowcount > 0
+
+
+def cancel_order(order_id):
+
+    with connect() as conn:
+
+        cursor = conn.execute("""
+            UPDATE orders
+            SET status = 'Cancelled'
+            WHERE id = ?
+            AND status = 'Online Order Submitted'
+            AND payment_status != 'Paid'
+        """, (order_id,))
+
+        conn.commit()
+
+        return cursor.rowcount > 0
 
 
 def get_orders():

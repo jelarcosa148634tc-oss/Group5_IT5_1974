@@ -36,11 +36,23 @@ def render():
 
         st.subheader("1. Customer Information")
 
-        customer_name = st.text_input(
-            "Full Name *",
-            placeholder="Enter your full name",
-            key="new_laundry_name"
-        )
+        name_col1, name_col2 = st.columns(2)
+
+        with name_col1:
+            first_name = st.text_input(
+                "First Name *",
+                placeholder="Enter first name",
+                key="new_laundry_first_name"
+            )
+
+        with name_col2:
+            last_name = st.text_input(
+                "Last Name *",
+                placeholder="Enter last name",
+                key="new_laundry_last_name"
+            )
+
+        customer_name = f"{last_name.strip()}, {first_name.strip()}"
 
         contact = st.text_input(
             "Contact Number *",
