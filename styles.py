@@ -113,22 +113,6 @@ def load_styles():
             border-radius: 14px;
         }
 
-        /* BUTTONS */
-
-        div.stButton > button {
-            background-color: #10132F;
-            color: #FFFFFF;
-            border-radius: 9px;
-            border: none;
-            font-weight: 600;
-            padding: 10px 18px;
-        }
-
-        div.stButton > button:hover {
-            background-color: #168BD2;
-            color: #FFFFFF;
-        }
-
         /* DIVIDERS */
 
         hr {

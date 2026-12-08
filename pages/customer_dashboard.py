@@ -1,75 +1,108 @@
 
 import streamlit as st
+import base64
+from pathlib import Path
 
-from database import get_services
-from utils.helpers import format_currency
+
+def get_image_data(filename):
+    image_path = Path("assets") / filename
+
+    if not image_path.exists():
+        return ""
+
+    image_data = base64.b64encode(
+        image_path.read_bytes()
+    ).decode()
+
+    return f"data:image/png;base64,{image_data}"
 
 
 def render():
 
-    st.markdown(
-        """
-        <div class="hero">
-            <h1>Welcome to FreshFold! 🧺</h1>
-            <p>
-                Your laundry, our care.
-                Convenient laundry ordering made simple.
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+    st.title("Dashboard")
 
-    st.write("")
-
-    st.subheader("How FreshFold Works")
-
-    steps = [
-        ("📝", "Place an Order",
-         "Submit your laundry details online."),
-        ("🧺", "Bring Your Laundry",
-         "Visit our shop so staff can receive and weigh it."),
-        ("💰", "Confirm and Pay",
-         "Staff confirms your final price. Pay at the shop."),
-        ("🫧", "Laundry Processing",
-         "Our staff will wash and prepare your laundry."),
-        ("✅", "Ready for Pickup",
-         "Claim your laundry when it is ready.")
+    cards = [
+        ("New Laundry", "add.png", "#6baed6", "Place an Order"),
+        ("Active Orders", "clean-clothes.png", "#74c476", "My Orders"),
+        ("Payment", "hand.png", "#fdae6b", "My Orders"),
+        ("Today's Order", "clipboard.png", "#ef3b2c", "My Orders")
     ]
 
-    columns = st.columns(5)
+    css = """
+    <style>
+    """
 
-    for index, step in enumerate(steps):
+    for index, card in enumerate(cards):
+
+        image_data = get_image_data(card[1])
+
+        css += f"""
+        .st-key-card_{index} button,
+        .st-key-card_{index} button:hover,
+        .st-key-card_{index} button:focus,
+        .st-key-card_{index} button:active {{
+            background: {card[2]} !important;
+            background-color: {card[2]} !important;
+            color: white !important;
+            border: none !important;
+            border-radius: 12px !important;
+            min-height: 125px;
+            width: 100%;
+            font-size: 21px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            box-shadow: none !important;
+        }}
+
+        .st-key-card_{index} button p {{
+            color: white !important;
+            font-size: 21px;
+            font-weight: 700;
+        }}
+
+        .st-key-card_{index} button:hover {{
+            opacity: 0.90;
+        }}
+        """
+
+        
+        if image_data:
+            css += f"""
+            .st-key-card_{index} button::after {{
+                content: "";
+                display: inline-block;
+                width: 65px;
+                height: 65px;
+                flex-shrink: 0;
+                background-image: url("{image_data}");
+                background-size: contain;
+                background-position: center;
+                background-repeat: no-repeat;
+                margin-left: 8px;
+                margin-right: 15px;
+            }}
+            """
+
+
+    css += """
+    </style>
+    """
+
+    st.markdown(css, unsafe_allow_html=True)
+
+    columns = st.columns(4)
+
+    for index, card in enumerate(cards):
+
         with columns[index]:
-            with st.container(border=True):
-                st.markdown(f"### {step[0]}")
-                st.markdown(f"**{step[1]}**")
-                st.caption(step[2])
 
-    st.divider()
-
-    st.subheader("Our Available Services")
-
-    services = get_services()
-
-    if not services:
-        st.info("No laundry services are currently available.")
-    else:
-        columns = st.columns(2)
-
-        for index, service in enumerate(services):
-            with columns[index % 2]:
-                with st.container(border=True):
-                    st.markdown(f"### 🧺 {service[1]}")
-                    st.write(service[2])
-                    st.markdown(
-                        f"**{format_currency(service[3])} / kg**"
-                    )
-
-    st.divider()
-
-    st.info(
-        "Remember: Submitting an online order does not mean "
-        "your laundry has already been received. "
-        "Please bring your laundry to our shop."
-    )
+            if st.button(
+                card[0],
+                key=f"card_{index}",
+                use_container_width=True
+            ):
+                st.session_state.customer_navigation = card[3]
+                st.rerun()

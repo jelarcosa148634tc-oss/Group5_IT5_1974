@@ -1,22 +1,22 @@
+
 import streamlit as st
 
 from database import get_services, create_order
+from utils.helpers import format_currency
 
 
 def render():
 
-    st.title("🧺 Place a Laundry Order")
+    st.title("New Laundry")
 
-    st.write(
-        "Submit your laundry details below. "
-        "Bring your laundry to our shop after "
-        "submitting your order."
+    st.caption(
+        "Place your laundry order online before bringing "
+        "your laundry to our shop."
     )
 
     st.info(
-        "The final weight and price will be "
-        "confirmed by our staff when you bring "
-        "your laundry to the shop."
+        "Final laundry weight and price will be confirmed "
+        "by our staff when you bring your laundry to the shop."
     )
 
     services = get_services()
@@ -25,61 +25,134 @@ def render():
         st.warning("No available services.")
         return
 
-    # ORDER FORM
-    with st.form("laundry_order_form"):
+    st.subheader("Customer Information")
 
-        st.subheader("Customer Information")
+    customer_name = st.text_input(
+        "Full Name *",
+        placeholder="Enter your full name"
+    )
 
-        customer_name = st.text_input(
-            "Full Name *"
+    contact = st.text_input(
+        "Contact Number or Email",
+        placeholder="Enter your contact information"
+    )
+
+    st.divider()
+
+    st.subheader("Service Type")
+
+    service = st.selectbox(
+        "Choose your laundry service",
+        services,
+        format_func=lambda s: (
+            f"{s[1]} - {format_currency(s[3])}/kg"
+        )
+    )
+
+    estimated_weight = st.number_input(
+        "Estimated Laundry Weight (kg)",
+        min_value=0.5,
+        max_value=100.0,
+        value=3.0,
+        step=0.5
+    )
+
+    estimated_price = service[3] * estimated_weight
+
+    st.divider()
+
+    st.subheader("Washing Preferences")
+
+    separate_clothes = st.checkbox(
+        "Separate Whites and Colored Clothes"
+    )
+
+    detergent = st.selectbox(
+        "Detergent Preference",
+        [
+            "Standard",
+            "Hypoallergenic",
+            "Own Detergent"
+        ]
+    )
+
+    special_notes = st.text_area(
+        "Special Care Notes",
+        placeholder=(
+            "Enter special washing instructions "
+            "or fabric care requests."
+        )
+    )
+
+    st.divider()
+
+    st.subheader("Order Summary")
+
+    summary_col1, summary_col2 = st.columns(2)
+
+    with summary_col1:
+        st.metric(
+            "Estimated Weight",
+            f"{estimated_weight:.1f} kg"
         )
 
-        contact = st.text_input(
-            "Contact Number or Email"
+    with summary_col2:
+        st.metric(
+            "Estimated Price",
+            format_currency(estimated_price)
         )
 
-        st.subheader("Laundry Details")
+    st.caption(
+        "This is only an estimated amount. "
+        "The final price will be updated after "
+        "staff weighs your laundry at the shop."
+    )
 
-        service = st.selectbox(
-            "Select Service *",
-            services,
-            format_func=lambda s: (
-                f"{s[1]} - ₱{s[3]:.2f}/kg"
-            )
-        )
+    st.divider()
 
-        estimated_weight = st.number_input(
-            "Estimated Weight (kg)",
-            min_value=0.5,
-            max_value=100.0,
-            value=3.0,
-            step=0.5
-        )
+    st.subheader("Payment Preference")
 
-        notes = st.text_area(
-            "Special Instructions",
-            placeholder=(
-                "Example: Separate white clothes "
-                "or special fabric instructions."
-            )
-        )
+    payment_method = st.radio(
+        "Preferred Payment Method",
+        ["Cash", "GCash", "Maya"],
+        horizontal=True
+    )
 
-        submitted = st.form_submit_button(
-            "Submit Laundry Order",
-            use_container_width=True,
-            type="primary"
-        )
+    st.caption(
+        "Payment will be made at the shop when "
+        "you bring your laundry. Selecting a method "
+        "does not complete a payment."
+    )
 
-    # PROCESS ORDER
+    st.divider()
+
+    submitted = st.button(
+        "Confirm Laundry Order",
+        use_container_width=True,
+        type="primary"
+    )
+
     if submitted:
 
         if not customer_name.strip():
 
-            st.error(
-                "Please enter your full name."
-            )
+            st.error("Please enter your full name.")
 
         else:
+
+            preferences = [
+                f"Separate Whites and Colors: "
+                f"{'Yes' if separate_clothes else 'No'}",
+                f"Detergent Preference: {detergent}",
+                f"Payment Preference: {payment_method}"
+            ]
+
+            if special_notes.strip():
+                preferences.append(
+                    f"Special Care Notes: {special_notes.strip()}"
+                )
+
+            order_notes = "\n".join(preferences)
 
             order_id = create_order(
                 customer_name=customer_name.strip(),
@@ -87,7 +160,7 @@ def render():
                 service_id=service[0],
                 service_name=service[1],
                 estimated_kg=estimated_weight,
-                notes=notes.strip()
+                notes=order_notes
             )
 
             st.success(
@@ -96,14 +169,11 @@ def render():
 
             st.markdown(
                 f"""
-                ### Your Order Reference
+                ### Order Reference
 
-                **FF-{order_id:04d}**
+                **IWYWH-{order_id:04d}**
 
                 Please bring your laundry to our shop
-                and present this reference number
-                to our staff.
+                and present this reference number to our staff.
                 """
             )
-
-            st.balloons()
