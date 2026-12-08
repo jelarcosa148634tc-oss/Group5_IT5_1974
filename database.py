@@ -58,7 +58,11 @@ def initialize_db():
             "payment_preference": "TEXT DEFAULT 'Cash'",
             "customer_location": "TEXT",
             "add_ons": "TEXT DEFAULT '[]'",
-            "add_ons_total": "REAL DEFAULT 0"
+            "add_ons_total": "REAL DEFAULT 0",
+            "payment_method": "TEXT",
+            "amount_received": "REAL DEFAULT 0",
+            "change_amount": "REAL DEFAULT 0",
+            "paid_at": "TEXT"
         }
 
         for column_name, column_type in new_columns.items():
@@ -426,14 +430,47 @@ def receive_laundry(order_id, actual_kg, total_amount):
         conn.commit()
 
 
-def record_payment(order_id):
+def record_payment(order_id, payment_method, amount_received):
+
+    from datetime import datetime
 
     with connect() as conn:
 
+        order = conn.execute("""
+            SELECT total_amount
+            FROM orders
+            WHERE id = ?
+            AND status = 'Laundry Received'
+            AND payment_status = 'Unpaid'
+        """, (order_id,)).fetchone()
+
+        if not order:
+            return False
+
+        total_amount = float(order[0] or 0)
+        amount_received = float(amount_received)
+
+        if amount_received < total_amount:
+            return False
+
+        change_amount = amount_received - total_amount
+
         conn.execute("""
             UPDATE orders
-            SET payment_status = 'Paid'
+            SET payment_status = 'Paid',
+                payment_method = ?,
+                amount_received = ?,
+                change_amount = ?,
+                paid_at = ?
             WHERE id = ?
-        """, (order_id,))
+        """, (
+            payment_method,
+            amount_received,
+            change_amount,
+            datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+            order_id
+        ))
 
         conn.commit()
+
+        return True

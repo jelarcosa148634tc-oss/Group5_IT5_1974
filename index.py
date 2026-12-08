@@ -8,7 +8,8 @@ from database import initialize_db
 from pages import (
     customer_dashboard,
     place_order,
-    my_orders
+    my_orders,
+    payments
 )
 
 st.set_page_config(
@@ -204,10 +205,14 @@ elif page == "New Laundry":
 
     place_order.render()
 
-elif page in [
-    "Active Orders",
-    "Payment",
-    "Today's Order"
-]:
+elif page == "Active Orders":
+
+    my_orders.render(page)
+
+elif page == "Payment":
+
+    payments.render()
+
+elif page == "Today's Order":
 
     my_orders.render(page)
