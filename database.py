@@ -2,22 +2,18 @@ import sqlite3
 from pathlib import Path
 
 
-# Database file location
 APP_DIR = Path(__file__).parent
 DB_PATH = APP_DIR / "laundry.db"
 
 
-# Connect to database
 def connect():
     return sqlite3.connect(DB_PATH)
 
 
-# Create database tables
 def initialize_db():
 
     with connect() as conn:
 
-        # Services table
         conn.execute("""
             CREATE TABLE IF NOT EXISTS services (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,7 +24,6 @@ def initialize_db():
             )
         """)
 
-        # Orders table
         conn.execute("""
             CREATE TABLE IF NOT EXISTS orders (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,11 +37,42 @@ def initialize_db():
                 notes TEXT,
                 created_at TEXT NOT NULL,
                 status TEXT DEFAULT 'Online Order Submitted',
-                payment_status TEXT DEFAULT 'Unpaid'
+                payment_status TEXT DEFAULT 'Unpaid',
+                separate_whites_coloreds INTEGER DEFAULT 0,
+                detergent_preference TEXT DEFAULT 'Standard',
+                payment_preference TEXT DEFAULT 'Cash'
             )
         """)
 
-        # Default services
+        existing_columns = [
+            column[1]
+            for column in conn.execute(
+                "PRAGMA table_info(orders)"
+            ).fetchall()
+        ]
+
+        new_columns = {
+            "separate_whites_coloreds":
+                "INTEGER DEFAULT 0",
+
+            "detergent_preference":
+                "TEXT DEFAULT 'Standard'",
+
+            "payment_preference":
+                "TEXT DEFAULT 'Cash'"
+        }
+
+        for column_name, column_type in new_columns.items():
+
+            if column_name not in existing_columns:
+
+                conn.execute(
+                    f"""
+                    ALTER TABLE orders
+                    ADD COLUMN {column_name} {column_type}
+                    """
+                )
+
         default_services = [
             ("Wash & Fold", "Wash, dry, and fold clothes.", 55.00),
             ("Wash & Dry", "Washing and drying service.", 45.00),
@@ -65,7 +91,6 @@ def initialize_db():
         conn.commit()
 
 
-# Get all available services
 def get_services():
 
     with connect() as conn:
@@ -78,7 +103,6 @@ def get_services():
         """).fetchall()
 
 
-# Add a new service
 def add_service(name, description, price):
 
     with connect() as conn:
@@ -91,9 +115,11 @@ def add_service(name, description, price):
 
         conn.commit()
 
-#Get servvice og add service
+
 def get_all_services():
+
     with connect() as conn:
+
         return conn.execute("""
             SELECT id, name, description, price_per_kg, active
             FROM services
@@ -102,7 +128,9 @@ def get_all_services():
 
 
 def update_service(service_id, name, description, price):
+
     with connect() as conn:
+
         conn.execute("""
             UPDATE services
             SET name = ?,
@@ -110,27 +138,33 @@ def update_service(service_id, name, description, price):
                 price_per_kg = ?
             WHERE id = ?
         """, (name, description, price, service_id))
+
         conn.commit()
 
 
 def deactivate_service(service_id):
+
     with connect() as conn:
+
         conn.execute("""
             UPDATE services
             SET active = 0
             WHERE id = ?
         """, (service_id,))
+
         conn.commit()
 
 
-# Submit a laundry order
 def create_order(
     customer_name,
     contact,
     service_id,
     service_name,
     estimated_kg,
-    notes
+    notes,
+    separate_whites_coloreds=False,
+    detergent_preference="Standard",
+    payment_preference="Cash"
 ):
 
     from datetime import datetime
@@ -145,9 +179,12 @@ def create_order(
                 service_name,
                 estimated_kg,
                 notes,
-                created_at
+                created_at,
+                separate_whites_coloreds,
+                detergent_preference,
+                payment_preference
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             customer_name,
             contact,
@@ -155,7 +192,10 @@ def create_order(
             service_name,
             estimated_kg,
             notes,
-            datetime.now().strftime("%Y-%m-%d %I:%M %p")
+            datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+            int(separate_whites_coloreds),
+            detergent_preference,
+            payment_preference
         ))
 
         conn.commit()
@@ -163,7 +203,6 @@ def create_order(
         return cursor.lastrowid
 
 
-# Get all orders
 def get_orders():
 
     with connect() as conn:
@@ -175,7 +214,6 @@ def get_orders():
         """).fetchall()
 
 
-# Update order status
 def update_order_status(order_id, status):
 
     with connect() as conn:
@@ -189,7 +227,6 @@ def update_order_status(order_id, status):
         conn.commit()
 
 
-# Confirm actual laundry weight and price
 def receive_laundry(order_id, actual_kg, total_amount):
 
     with connect() as conn:
@@ -205,7 +242,6 @@ def receive_laundry(order_id, actual_kg, total_amount):
         conn.commit()
 
 
-# Record payment
 def record_payment(order_id):
 
     with connect() as conn:
@@ -217,4 +253,3 @@ def record_payment(order_id):
         """, (order_id,))
 
         conn.commit()
-
