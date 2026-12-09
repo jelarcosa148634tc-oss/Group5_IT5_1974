@@ -1,4 +1,3 @@
-
 import streamlit as st
 
 from styles import load_styles
@@ -13,29 +12,14 @@ from pages import (
     update_status
 )
 
-
-# ==========================================
-# 1. APPLICATION CONFIGURATION
-# ==========================================
-
 st.set_page_config(
     page_title="Staff | I WISH YOU WASH HERE",
     page_icon="assets/IWISHYOUWASHHERE.jpg",
     layout="wide"
 )
 
-
-# ==========================================
-# 2. INITIALIZE SYSTEM
-# ==========================================
-
 load_styles()
 initialize_db()
-
-
-# ==========================================
-# 3. STAFF SIDEBAR NAVIGATION
-# ==========================================
 
 st.sidebar.image(
     "assets/IWISHYOUWASHHERE.jpg",
@@ -62,11 +46,6 @@ st.sidebar.divider()
 st.sidebar.caption(
     "I WISH YOU WASH HERE | Staff Panel"
 )
-
-
-# ==========================================
-# 4. STAFF PAGE ROUTING
-# ==========================================
 
 if page == "Dashboard":
     staff_dashboard.render()
