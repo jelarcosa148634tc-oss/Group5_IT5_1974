@@ -21,10 +21,10 @@ def render():
     st.title("Dashboard")
 
     cards = [
-        ("New Laundry", "add.png", "#6baed6", "Place an Order"),
-        ("Active Orders", "clean-clothes.png", "#74c476", "My Orders"),
-        ("Payment", "hand.png", "#fdae6b", "My Orders"),
-        ("Today's Order", "clipboard.png", "#ef3b2c", "My Orders")
+        ("New Laundry", "add.png", "#6baed6", "New Laundry"),
+        ("Active Orders", "clean-clothes.png", "#74c476", "Active Orders"),
+        ("Payment", "hand.png", "#fdae6b", "Payment"),
+        ("Today's Order", "clipboard.png", "#ef3b2c", "Today's Order")
     ]
 
     css = """
