@@ -9,7 +9,16 @@ from pages import (
     customer_dashboard,
     place_order,
     my_orders,
-    payments
+    payments,
+    staff_dashboard,
+    pending_orders,
+    receive_laundry,
+    update_status,
+    admin_dashboard,
+    manage_services,
+    manage_orders,
+    manage_staff,
+    reports
 )
 
 st.set_page_config(
@@ -46,173 +55,635 @@ def navigate_to(page):
         elif key.startswith("confirm_cancel_"):
             st.session_state[key] = False
 
+
 if "customer_navigation" not in st.session_state:
     st.session_state["customer_navigation"] = "Dashboard"
 
+if "user_role" not in st.session_state:
+    st.session_state["user_role"] = "Customer"
 
-st.sidebar.image(
-    "assets/IWISHYOUWASHHERE.jpg",
-    width=180
-)
+if "admin_navigation" not in st.session_state:
+    st.session_state["admin_navigation"] = "Dashboard"
 
 
-navigation_items = [
-    ("Dashboard", "home.png"),
-    ("New Laundry", "blue_add.png"),
-    ("Active Orders", "green_clean_clothes.png"),
-    ("Payment", "orange_hand.png"),
-    ("Today's Order", "red_clipboard.png")
-]
+# logo_path = Path("assets") / "IWISHYOUWASHHERE.jpg"
 
-css = """
-<style>
+# if logo_path.exists():
+#     logo_base64 = base64.b64encode(
+#         logo_path.read_bytes()
+#     ).decode()
 
-[data-testid="stSidebar"] hr {
-    display: none !important;
-}
+#     st.sidebar.markdown(
+#         f"""
+#         <div style="
+#             width: 100%;
+#             display: flex;
+#             justify-content: center;
+#             align-items: center;
+#             margin: 0 auto 1px auto;
+#             padding: 0;
+#             transform: translateY(-70px);
+#         ">
+#             <img
+#                 src="data:image/jpeg;base64,{logo_base64}"
+#                 style="
+#                     display: block;
+#                     width: 210px;
+#                     height: auto;
+#                     object-fit: contain;
+#                     margin: 0 auto;
+#                     pointer-events: none;
+#                     user-select: none;
+#                 "
+#             >
+#         </div>
+#         """,
+#         unsafe_allow_html=True
+#     )
 
-[data-testid="stSidebar"] .stRadio > label {
-    display: none !important;
-}
 
-[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-    gap: 0.35rem;
-}
+# =====================================================
+# ROLE NAVIGATION SETTINGS
+# =====================================================
 
-"""
+role = st.session_state["user_role"]
 
-for index, (label, filename) in enumerate(navigation_items):
+if "staff_navigation" not in st.session_state:
+    st.session_state["staff_navigation"] = "Dashboard"
 
-    image_data = get_image_data(filename)
 
-    active = (
-        st.session_state["customer_navigation"] == label
-    )
+# =====================================================
+# CUSTOMER SIDEBAR
+# =====================================================
 
-    background = "#BFEAF5" if active else "transparent"
-    text_color = "#10132F" if active else "#FFFFFF"
+if role == "Customer":
 
-    icon_left = "14px" if index == 0 else "38px"
-    text_left = "48px" if index == 0 else "72px"
+    logo_path = Path("assets") / "IWISHYOUWASHHERE.jpg"
 
-    css += f"""
-    .st-key-sidebar_nav_{index} {{
-        width: 100%;
-    }}
+    if logo_path.exists():
 
-    .st-key-sidebar_nav_{index} button {{
-        position: relative !important;
-        width: 100% !important;
-        min-height: 42px !important;
-        background: {background} !important;
-        border: none !important;
-        border-radius: 9px !important;
-        padding: 5px 10px !important;
-        box-shadow: none !important;
-        display: flex !important;
-        justify-content: flex-start !important;
-        align-items: center !important;
-        transition: background-color 0.2s ease;
-    }}
+        logo_base64 = base64.b64encode(
+            logo_path.read_bytes()
+        ).decode()
 
-    .st-key-sidebar_nav_{index} button > div {{
-        width: 100% !important;
-        display: flex !important;
-        justify-content: flex-start !important;
-        align-items: center !important;
-        padding-left: {text_left} !important;
-        text-align: left !important;
-    }}
+        st.sidebar.markdown(
+            f"""
+            <div style="
+                width: 100%;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                margin: 0 auto 1px auto;
+                padding: 0;
+                transform: translateY(-70px);
+            ">
+                <img
+                    src="data:image/jpeg;base64,{logo_base64}"
+                    style="
+                        display: block;
+                        width: 210px;
+                        height: auto;
+                        object-fit: contain;
+                        margin: 0 auto;
+                        pointer-events: none;
+                        user-select: none;
+                    "
+                >
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
-    .st-key-sidebar_nav_{index} button p {{
-        color: {text_color} !important;
-        font-size: 15px !important;
-        font-weight: 600 !important;
-        text-align: left !important;
-        margin: 0 !important;
-    }}
+    navigation_items = [
+        ("Dashboard", "home.png"),
+        ("New Laundry", "blue_add.png"),
+        ("Active Orders", "green_clean_clothes.png"),
+        ("Payment", "orange_hand.png"),
+        ("Today's Order", "red_clipboard.png")
+    ]
 
-    .st-key-sidebar_nav_{index} button:hover {{
-        background: #20294F !important;
-    }}
+    css = """
+    <style>
 
-    .st-key-sidebar_nav_{index} button:hover p {{
-        color: #FFFFFF !important;
-    }}
+    [data-testid="stSidebar"] hr {
+        display: none !important;
+    }
 
-    .st-key-sidebar_nav_{index} button:active {{
-        background: #BFEAF5 !important;
-    }}
+    [data-testid="stSidebar"] .stRadio > label {
+        display: none !important;
+    }
+
+    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+        gap: 0.35rem;
+    }
+
     """
 
-    if image_data:
+    for index, (label, filename) in enumerate(navigation_items):
+
+        image_data = get_image_data(filename)
+
+        active = (
+            st.session_state["customer_navigation"] == label
+        )
+
+        background = "#BFEAF5" if active else "transparent"
+        text_color = "#10132F" if active else "#FFFFFF"
+
+        icon_left = "14px" if index == 0 else "38px"
+        text_left = "48px" if index == 0 else "72px"
+
         css += f"""
-        .st-key-sidebar_nav_{index} button::before {{
-            content: "";
-            position: absolute;
-            left: {icon_left};
-            top: 50%;
-            transform: translateY(-50%);
-            width: 27px;
-            height: 27px;
-            background-image: url("{image_data}");
-            background-size: contain;
-            background-repeat: no-repeat;
-            background-position: center;
+        .st-key-sidebar_nav_{index} {{
+            width: 100%;
+        }}
+
+        .st-key-sidebar_nav_{index} button {{
+            position: relative !important;
+            width: 100% !important;
+            min-height: 42px !important;
+            background: {background} !important;
+            border: none !important;
+            border-radius: 9px !important;
+            padding: 5px 10px !important;
+            box-shadow: none !important;
+            display: flex !important;
+            justify-content: flex-start !important;
+            align-items: center !important;
+        }}
+
+        .st-key-sidebar_nav_{index} button > div {{
+            width: 100% !important;
+            display: flex !important;
+            justify-content: flex-start !important;
+            align-items: center !important;
+            padding-left: {text_left} !important;
+            text-align: left !important;
+        }}
+
+        .st-key-sidebar_nav_{index} button p {{
+            color: {text_color} !important;
+            font-size: 15px !important;
+            font-weight: 600 !important;
+            text-align: left !important;
+            margin: 0 !important;
+        }}
+
+        .st-key-sidebar_nav_{index} button:hover {{
+            background: #20294F !important;
+        }}
+
+        .st-key-sidebar_nav_{index} button:hover p {{
+            color: #FFFFFF !important;
+        }}
+
+        """
+
+        if image_data:
+            css += f"""
+            .st-key-sidebar_nav_{index} button::before {{
+                content: "";
+                position: absolute;
+                left: {icon_left};
+                top: 50%;
+                transform: translateY(-50%);
+                width: 27px;
+                height: 27px;
+                background-image: url("{image_data}");
+                background-size: contain;
+                background-repeat: no-repeat;
+                background-position: center;
+            }}
+            """
+
+    css += "</style>"
+
+    st.sidebar.markdown(css, unsafe_allow_html=True)
+
+    st.sidebar.button(
+        "Dashboard",
+        key="sidebar_nav_0",
+        use_container_width=True,
+        on_click=navigate_to,
+        args=("Dashboard",)
+    )
+
+    for index, (label, filename) in enumerate(
+        navigation_items[1:],
+        start=1
+    ):
+
+        st.sidebar.button(
+            label,
+            key=f"sidebar_nav_{index}",
+            use_container_width=True,
+            on_click=navigate_to,
+            args=(label,)
+        )
+
+
+# =====================================================
+# STAFF SIDEBAR
+# =====================================================
+
+elif role == "Staff":
+
+    st.sidebar.markdown(
+        """
+        <style>
+
+        [data-testid="stSidebar"] {
+            background-color: #176B4A !important;
+        }
+
+        [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+            color: white;
+        }
+
+        [data-testid="stSidebar"] .stSelectbox label {
+            color: white !important;
+        }
+
+        [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+            gap: 0.35rem;
+        }
+
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+
+    staff_logo = Path("assets") / "IWISHYOUWASHHERE_STAFF.png"
+
+    if staff_logo.exists():
+
+        logo_base64 = base64.b64encode(
+            staff_logo.read_bytes()
+        ).decode()
+
+        st.sidebar.markdown(
+            f"""
+            <div style="
+                width: 100%;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                margin: 0 auto 1px auto;
+                padding: 0;
+                transform: translateY(-70px);
+            ">
+                <img
+                    src="data:image/png;base64,{logo_base64}"
+                    style="
+                        display: block;
+                        width: 210px;
+                        height: auto;
+                        object-fit: contain;
+                        margin: 0 auto;
+                        pointer-events: none;
+                        user-select: none;
+                    "
+                >
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+    staff_navigation_items = [
+        ("Dashboard", "dashboard.png"),
+        ("Pending Orders", "file.png"),
+        ("Receive Laundry", "package.png"),
+        ("Payments", "wallet.png"),
+        ("Update Order Status", "sync.png")
+    ]
+
+    staff_css = "<style>"
+
+    for index, (label, filename) in enumerate(staff_navigation_items):
+
+        image_data = get_image_data(filename)
+
+        active = (
+            st.session_state["staff_navigation"] == label
+        )
+
+        background = "#D4E9D9" if active else "transparent"
+        text_color = "#176B4A" if active else "#FFFFFF"
+
+        staff_css += f"""
+        .st-key-staff_nav_{index} button {{
+            position: relative !important;
+            width: 100% !important;
+            min-height: 42px !important;
+            background: {background} !important;
+            border: none !important;
+            border-radius: 9px !important;
+            padding: 5px 10px !important;
+            box-shadow: none !important;
+            display: flex !important;
+            justify-content: flex-start !important;
+            align-items: center !important;
+        }}
+
+        .st-key-staff_nav_{index} button > div {{
+            width: 100% !important;
+            display: flex !important;
+            justify-content: flex-start !important;
+            align-items: center !important;
+            padding-left: 48px !important;
+            text-align: left !important;
+        }}
+
+        .st-key-staff_nav_{index} button p {{
+            color: {text_color} !important;
+            font-size: 15px !important;
+            font-weight: 600 !important;
+            margin: 0 !important;
+        }}
+
+        .st-key-staff_nav_{index} button:hover {{
+            background: #245F46 !important;
+        }}
+
+        .st-key-staff_nav_{index} button:hover p {{
+            color: #FFFFFF !important;
         }}
         """
 
+        if image_data:
+            staff_css += f"""
+            .st-key-staff_nav_{index} button::before {{
+                content: "";
+                position: absolute;
+                left: 14px;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 27px;
+                height: 27px;
+                background-image: url("{image_data}");
+                background-size: contain;
+                background-repeat: no-repeat;
+                background-position: center;
+            }}
+            """
 
-css += """
-</style>
-"""
+    staff_css += "</style>"
 
-st.sidebar.markdown(
-    css,
-    unsafe_allow_html=True
-)
-
-
-st.sidebar.button(
-    "Dashboard",
-    key="sidebar_nav_0",
-    use_container_width=True,
-    on_click=navigate_to,
-    args=("Dashboard",)
-)
-
-
-for index, (label, filename) in enumerate(
-    navigation_items[1:],
-    start=1
-):
-
-    st.sidebar.button(
-        label,
-        key=f"sidebar_nav_{index}",
-        use_container_width=True,
-        on_click=navigate_to,
-        args=(label,)
+    st.sidebar.markdown(
+        staff_css,
+        unsafe_allow_html=True
     )
 
-page = st.session_state["customer_navigation"]
+    for index, (label, filename) in enumerate(staff_navigation_items):
 
-if page == "Dashboard":
+        if st.sidebar.button(
+            label,
+            key=f"staff_nav_{index}",
+            use_container_width=True
+        ):
+            st.session_state["staff_navigation"] = label
+            st.rerun()
 
-    customer_dashboard.render()
+# =====================================================
+# ADMIN SIDEBAR
+# =====================================================
 
-elif page == "New Laundry":
+elif role == "Admin":
 
-    place_order.render()
+    st.sidebar.markdown(
+        """
+        <style>
+        [data-testid="stSidebar"] {
+            background-color: #173F73 !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
 
-elif page == "Active Orders":
+    admin_logo = Path("assets") / "IWISHYOUWASHHERE_ADMIN.png"
 
-    my_orders.render(page)
+    if admin_logo.exists():
 
-elif page == "Payment":
+        logo_base64 = base64.b64encode(
+            admin_logo.read_bytes()
+        ).decode()
 
-    payments.render()
+        st.sidebar.markdown(
+            f"""
+            <div style="
+                width: 100%;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                margin: 0 auto 1px auto;
+                padding: 0;
+                transform: translateY(-70px);
+            ">
+                <img
+                    src="data:image/png;base64,{logo_base64}"
+                    style="
+                        display: block;
+                        width: 210px;
+                        height: auto;
+                        object-fit: contain;
+                        margin: 0 auto;
+                        pointer-events: none;
+                        user-select: none;
+                    "
+                >
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
-elif page == "Today's Order":
+    admin_navigation_items = [
+        ("Dashboard", "dashboard.png"),
+        ("Manage Services", "setting.png"),
+        ("Manage Orders", "wirte.png"),
+        ("Manage Staff", "user.png"),
+        ("Reports", "growth-graph.png")
+    ]
 
-    my_orders.render(page)
+    admin_css = """
+    <style>
+
+    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+        gap: 0.35rem;
+    }
+
+    """
+
+    for index, (label, filename) in enumerate(admin_navigation_items):
+
+        image_data = get_image_data(filename)
+
+        active = (
+            st.session_state["admin_navigation"] == label
+        )
+
+        background = "#D8E6F7" if active else "transparent"
+        text_color = "#173F73" if active else "#FFFFFF"
+
+        admin_css += f"""
+        .st-key-admin_nav_{index} {{
+            width: 100%;
+        }}
+
+        .st-key-admin_nav_{index} button {{
+            position: relative !important;
+            width: 100% !important;
+            min-height: 42px !important;
+            background: {background} !important;
+            border: none !important;
+            border-radius: 9px !important;
+            padding: 5px 10px !important;
+            box-shadow: none !important;
+            display: flex !important;
+            justify-content: flex-start !important;
+            align-items: center !important;
+        }}
+
+        .st-key-admin_nav_{index} button > div {{
+            width: 100% !important;
+            display: flex !important;
+            justify-content: flex-start !important;
+            align-items: center !important;
+            padding-left: 48px !important;
+            text-align: left !important;
+        }}
+
+        .st-key-admin_nav_{index} button p {{
+            color: {text_color} !important;
+            font-size: 15px !important;
+            font-weight: 600 !important;
+            text-align: left !important;
+            margin: 0 !important;
+        }}
+
+        .st-key-admin_nav_{index} button:hover {{
+            background: #245A91 !important;
+        }}
+
+        .st-key-admin_nav_{index} button:hover p {{
+            color: #FFFFFF !important;
+        }}
+        """
+
+        if image_data:
+            admin_css += f"""
+            .st-key-admin_nav_{index} button::before {{
+                content: "";
+                position: absolute;
+                left: 14px;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 27px;
+                height: 27px;
+                background-image: url("{image_data}");
+                background-size: contain;
+                background-repeat: no-repeat;
+                background-position: center;
+            }}
+            """
+
+    admin_css += "</style>"
+
+    st.sidebar.markdown(admin_css, unsafe_allow_html=True)
+
+    for index, (label, filename) in enumerate(admin_navigation_items):
+
+        if st.sidebar.button(
+            label,
+            key=f"admin_nav_{index}",
+            use_container_width=True
+        ):
+            st.session_state["admin_navigation"] = label
+            st.rerun()
+
+# =====================================================
+# SWITCH ROLE DROPDOWN
+# =====================================================
+
+st.sidebar.markdown("---")
+
+st.sidebar.markdown("**Switch Role**")
+
+selected_role = st.sidebar.selectbox(
+    "Select Role",
+    ["Customer", "Staff", "Admin"],
+    index=["Customer", "Staff", "Admin"].index(
+        st.session_state["user_role"]
+    ),
+    key="role_selector"
+)
+
+if selected_role != st.session_state["user_role"]:
+
+    st.session_state["user_role"] = selected_role
+
+    st.rerun()
+
+
+# =====================================================
+# MAIN PAGE CONTENT
+# =====================================================
+
+if role == "Customer":
+
+    page = st.session_state["customer_navigation"]
+
+    if page == "Dashboard":
+        customer_dashboard.render()
+
+    elif page == "New Laundry":
+        place_order.render()
+
+    elif page == "Active Orders":
+        my_orders.render(page)
+
+    elif page == "Payment":
+        payments.render()
+
+    elif page == "Today's Order":
+        my_orders.render(page)
+
+
+elif role == "Staff":
+
+    page = st.session_state["staff_navigation"]
+
+    if page == "Dashboard":
+        staff_dashboard.render()
+
+    elif page == "Pending Orders":
+        pending_orders.render()
+
+    elif page == "Receive Laundry":
+        receive_laundry.render()
+
+    elif page == "Payments":
+        payments.render()
+
+    elif page == "Update Order Status":
+        update_status.render()
+
+
+elif role == "Admin":
+
+    page = st.session_state["admin_navigation"]
+
+    if page == "Dashboard":
+        admin_dashboard.render()
+
+    elif page == "Manage Services":
+        manage_services.render()
+
+    elif page == "Manage Orders":
+        manage_orders.render()
+
+    elif page == "Manage Staff":
+        manage_staff.render()
+
+    elif page == "Reports":
+        reports.render()
