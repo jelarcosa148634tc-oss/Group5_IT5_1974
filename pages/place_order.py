@@ -8,6 +8,7 @@ from database import get_services, create_order
 def load_new_laundry_css():
     st.markdown(
         """<style>
+   The key is kept so the button/input rules in styles.py still apply. */
 div.st-key-new_laundry_card {
     background: transparent !important;
     border: none !important;
@@ -24,9 +25,15 @@ div.st-key-new_laundry_card {
     box-shadow: 0 4px 14px rgba(16, 19, 47, 0.07);
 }
 .st-key-nl_summary {
+    border-top: 5px solid #168BD2;
+    padding: 20px 22px;
+}
+
+[data-testid="stColumn"]:has(.st-key-nl_summary),
+[data-testid="column"]:has(.st-key-nl_summary) {
     position: sticky;
     top: 4.5rem;
-    border-top: 5px solid #168BD2;
+    align-self: flex-start;
 }
 
 .nl-head {
@@ -63,12 +70,12 @@ div.st-key-new_laundry_card {
     color: #10132F;
     font-size: 15px;
     font-weight: 700;
-    margin: 4px 0 6px 0;
+    margin: 14px 0 8px 0;
 }
 .nl-note {
     color: #34445B;
     font-size: 14px;
-    margin: 6px 0 0 0;
+    margin: 10px 0 0 0;
 }
 
 .st-key-new_laundry_card [data-testid="stWidgetLabel"] p {
@@ -110,9 +117,15 @@ div.st-key-new_laundry_card {
     padding: 16px 18px;
     min-height: 124px;
     transition: transform 0.2s ease, box-shadow 0.2s ease,
-                border-color 0.2s ease;
+                border-color 0.2s ease, background-color 0.2s ease;
 }
-[class*="st-key-service_card_"]:hover .svc-card {
+.svc-card.compact {
+    min-height: 88px;
+    padding: 14px 16px;
+}
+[class*="st-key-service_card_"]:hover .svc-card,
+[class*="st-key-addon_card_"]:hover .svc-card,
+[class*="st-key-pay_card_"]:hover .svc-card {
     transform: translateY(-3px);
     border-color: #168BD2;
     box-shadow: 0 10px 20px rgba(22, 139, 210, 0.18);
@@ -139,6 +152,11 @@ div.st-key-new_laundry_card {
     font-weight: 700;
     padding-right: 84px;
 }
+.svc-card.compact .svc-name {
+    font-size: 15px;
+    line-height: 1.3;
+    padding-right: 64px;
+}
 .svc-desc {
     color: #4B5B70;
     font-size: 14px;
@@ -150,30 +168,71 @@ div.st-key-new_laundry_card {
     font-weight: 700;
     margin-top: 10px;
 }
-[class*="st-key-choose_service_"] button {
+.svc-card.compact .svc-price {
+    font-size: 15px;
+    margin-top: 6px;
+}
+
+[class*="st-key-choose_service_"] button,
+[class*="st-key-addon_btn_"] button,
+[class*="st-key-pay_btn_"] button {
     min-height: 44px;
     border-radius: 10px !important;
     font-weight: 600;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
-[class*="st-key-choose_service_"] button:hover {
+[class*="st-key-choose_service_"] button:hover,
+[class*="st-key-addon_btn_"] button:hover,
+[class*="st-key-pay_btn_"] button:hover {
     transform: translateY(-1px);
     box-shadow: 0 4px 10px rgba(16, 19, 47, 0.15);
 }
+[class*="st-key-choose_service_"] button[kind="primary"],
+[class*="st-key-addon_btn_"] button[kind="primary"],
+[class*="st-key-pay_btn_"] button[kind="primary"] {
+    background-color: #168BD2 !important;
+    border: 1px solid #168BD2 !important;
+}
+[class*="st-key-choose_service_"] button[kind="primary"] p,
+[class*="st-key-addon_btn_"] button[kind="primary"] p,
+[class*="st-key-pay_btn_"] button[kind="primary"] p {
+    color: #FFFFFF !important;
+}
+[class*="st-key-choose_service_"] button[kind="secondary"],
+[class*="st-key-addon_btn_"] button[kind="secondary"],
+[class*="st-key-pay_btn_"] button[kind="secondary"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #168BD2 !important;
+}
+[class*="st-key-choose_service_"] button[kind="secondary"] p,
+[class*="st-key-addon_btn_"] button[kind="secondary"] p,
+[class*="st-key-pay_btn_"] button[kind="secondary"] p {
+    color: #10132F !important;
+}
+[class*="st-key-addon_btn_"] button[kind="secondary"]:hover,
+[class*="st-key-pay_btn_"] button[kind="secondary"]:hover {
+    background-color: #BFEAF5 !important;
+}
 
+.nl-receipt {
+    max-height: 190px;
+    overflow-y: auto;
+    padding-right: 6px;
+}
 .nl-row {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
     gap: 12px;
-    padding: 9px 0;
+    padding: 8px 0;
     border-bottom: 1px dashed #D5E3EC;
-    font-size: 15px;
+    font-size: 14px;
     color: #10132F;
 }
 .nl-row div:last-child {
     font-weight: 700;
     text-align: right;
+    white-space: nowrap;
 }
 .nl-row.muted {
     color: #4B5B70;
@@ -183,11 +242,11 @@ div.st-key-new_laundry_card {
 }
 .nl-label {
     color: #4B5B70;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    margin: 14px 0 0 0;
+    margin: 10px 0 0 0;
 }
 .st-key-confirm_laundry_order button {
     min-height: 52px;
@@ -195,6 +254,10 @@ div.st-key-new_laundry_card {
     font-weight: 700;
     border-radius: 12px !important;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.st-key-confirm_laundry_order button p {
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
 }
 .st-key-confirm_laundry_order button:hover {
     transform: translateY(-2px);
@@ -204,8 +267,11 @@ div.st-key-new_laundry_card {
     transform: translateY(0) scale(0.99);
 }
 
-@media (max-width: 1000px) {
-    .st-key-nl_summary { position: static; }
+@media (max-width: 800px) {
+    [data-testid="stColumn"]:has(.st-key-nl_summary),
+    [data-testid="column"]:has(.st-key-nl_summary) {
+        position: static;
+    }
 }
 </style>""",
         unsafe_allow_html=True,
@@ -219,6 +285,46 @@ def section_header(step, title, subtitle=""):
         f'<div><div class="nl-title">{title}</div>{sub}</div></div>',
         unsafe_allow_html=True,
     )
+
+
+def toggle_state(state_key):
+    st.session_state[state_key] = not st.session_state.get(state_key, False)
+
+
+def set_payment_choice(method):
+    st.session_state["payment_preference_choice"] = method
+
+
+def render_addon_card(code, name, price_text):
+    """A selectable add-on card. Returns True when the add-on is selected."""
+
+    state_key = f"addon_state_{code}"
+    is_on = st.session_state.get(state_key, False)
+
+    with st.container(key=f"addon_card_{code}"):
+
+        badge = '<div class="svc-badge">Added</div>' if is_on else ""
+        selected_class = " selected" if is_on else ""
+
+        st.markdown(
+            f'<div class="svc-card compact{selected_class}">'
+            f'{badge}'
+            f'<div class="svc-name">{html.escape(name)}</div>'
+            f'<div class="svc-price">{html.escape(price_text)}</div>'
+            f'</div>',
+            unsafe_allow_html=True
+        )
+
+        st.button(
+            "Added" if is_on else "Add",
+            key=f"addon_btn_{code}",
+            on_click=toggle_state,
+            args=(state_key,),
+            use_container_width=True,
+            type="primary" if is_on else "secondary"
+        )
+
+    return is_on
 
 
 def render():
@@ -238,22 +344,14 @@ def render():
     if st.session_state.get("selected_laundry_service") not in service_ids:
         st.session_state.selected_laundry_service = services[0][0]
 
-    addon_prices = {
-        "Extra Fabcon / Scent Booster": 20.00,
-        "Zonrox / Color-Safe Bleach": 20.00,
-        "Hypoallergenic / Baby Detergent": 35.00,
-        "Heavy Stain Pre-Treatment": 30.00,
-        "Mesh Laundry Bag Rental/Use": 25.00,
-        "Air-Dry / Hang Dry Only": 30.00,
-        "Eco-Bag / Reusable Laundry Bag": 50.00,
-        "Vacuum-Seal Packaging": 40.00
-    }
+    if "payment_preference_choice" not in st.session_state:
+        st.session_state["payment_preference_choice"] = "Cash"
 
     selected_addons = []
 
     with st.container(key="new_laundry_card"):
 
-        form_col, summary_col = st.columns([2.2, 1], gap="large")
+        form_col, summary_col = st.columns([1.9, 1.1], gap="large")
 
         with form_col:
 
@@ -395,82 +493,96 @@ def render():
                     "Select the additional services you want."
                 )
 
-                addon_col1, addon_col2, addon_col3 = st.columns(3)
+                st.markdown(
+                    '<div class="nl-group">'
+                    'Detergent &amp; Fabric Conditioner Upgrades</div>',
+                    unsafe_allow_html=True
+                )
 
-                with addon_col1:
+                col1, col2, col3 = st.columns(3)
 
-                    st.markdown(
-                        '<div class="nl-group">'
-                        'Detergent &amp; Fabric Conditioner Upgrades</div>',
-                        unsafe_allow_html=True
+                with col1:
+                    fabcon = render_addon_card(
+                        "fabcon", "Extra Fabcon / Scent Booster", "+₱20"
+                    )
+                with col2:
+                    bleach = render_addon_card(
+                        "bleach", "Zonrox / Color-Safe Bleach", "+₱20"
+                    )
+                with col3:
+                    baby_detergent = render_addon_card(
+                        "baby", "Hypoallergenic / Baby Detergent", "+₱35"
                     )
 
-                    fabcon = st.checkbox(
-                        "Extra Fabcon / Scent Booster (+₱20)"
+                if fabcon:
+                    selected_addons.append({
+                        "name": "Extra Fabcon / Scent Booster",
+                        "price": 20.00,
+                        "quantity": 1
+                    })
+
+                if bleach:
+                    selected_addons.append({
+                        "name": "Zonrox / Color-Safe Bleach",
+                        "price": 20.00,
+                        "quantity": 1
+                    })
+
+                if baby_detergent:
+                    selected_addons.append({
+                        "name": "Hypoallergenic / Baby Detergent",
+                        "price": 35.00,
+                        "quantity": 1
+                    })
+
+                st.markdown(
+                    '<div class="nl-group">'
+                    'Stain &amp; Special Garment Care</div>',
+                    unsafe_allow_html=True
+                )
+
+                col1, col2, col3 = st.columns(3)
+
+                with col1:
+                    stain = render_addon_card(
+                        "stain", "Heavy Stain Pre-Treatment", "+₱30"
                     )
-                    bleach = st.checkbox(
-                        "Zonrox / Color-Safe Bleach (+₱20)"
+                with col2:
+                    mesh = render_addon_card(
+                        "mesh", "Mesh Laundry Bag Rental/Use", "+₱25"
                     )
-                    baby_detergent = st.checkbox(
-                        "Hypoallergenic / Baby Detergent (+₱35)"
-                    )
-
-                    if fabcon:
-                        selected_addons.append({
-                            "name": "Extra Fabcon / Scent Booster",
-                            "price": 20.00,
-                            "quantity": 1
-                        })
-
-                    if bleach:
-                        selected_addons.append({
-                            "name": "Zonrox / Color-Safe Bleach",
-                            "price": 20.00,
-                            "quantity": 1
-                        })
-
-                    if baby_detergent:
-                        selected_addons.append({
-                            "name": "Hypoallergenic / Baby Detergent",
-                            "price": 35.00,
-                            "quantity": 1
-                        })
-
-                with addon_col2:
-
-                    st.markdown(
-                        '<div class="nl-group">'
-                        'Stain &amp; Special Garment Care</div>',
-                        unsafe_allow_html=True
+                with col3:
+                    hanger = render_addon_card(
+                        "hanger", "Hanger Service", "From +₱5"
                     )
 
-                    stain = st.checkbox("Heavy Stain Pre-Treatment (+₱30)")
-                    mesh = st.checkbox("Mesh Laundry Bag Rental/Use (+₱25)")
-                    hanger = st.checkbox("Hanger Service")
+                if stain:
+                    selected_addons.append({
+                        "name": "Heavy Stain Pre-Treatment",
+                        "price": 30.00,
+                        "quantity": 1
+                    })
 
-                    if stain:
-                        selected_addons.append({
-                            "name": "Heavy Stain Pre-Treatment",
-                            "price": 30.00,
-                            "quantity": 1
-                        })
+                if mesh:
+                    selected_addons.append({
+                        "name": "Mesh Laundry Bag Rental/Use",
+                        "price": 25.00,
+                        "quantity": 1
+                    })
 
-                    if mesh:
-                        selected_addons.append({
-                            "name": "Mesh Laundry Bag Rental/Use",
-                            "price": 25.00,
-                            "quantity": 1
-                        })
+                if hanger:
 
-                    if hanger:
+                    hanger_col1, hanger_col2 = st.columns(2)
 
+                    with hanger_col1:
                         hanger_option = st.radio(
                             "Hanger Service Option",
                             ["Per Piece (+₱5 each)", "Per Load (+₱30)"]
                         )
 
-                        if hanger_option == "Per Piece (+₱5 each)":
+                    if hanger_option == "Per Piece (+₱5 each)":
 
+                        with hanger_col2:
                             hanger_quantity = st.number_input(
                                 "Number of Clothes",
                                 min_value=1,
@@ -479,64 +591,118 @@ def render():
                                 step=1
                             )
 
-                            selected_addons.append({
-                                "name": "Hanger Service",
-                                "price": 5.00,
-                                "quantity": int(hanger_quantity)
-                            })
-
-                        else:
-
-                            selected_addons.append({
-                                "name": "Hanger Service",
-                                "price": 30.00,
-                                "quantity": 1
-                            })
-
-                with addon_col3:
-
-                    st.markdown(
-                        '<div class="nl-group">'
-                        'Drying &amp; Folding Preferences</div>',
-                        unsafe_allow_html=True
-                    )
-
-                    air_dry = st.checkbox("Air-Dry / Hang Dry Only (+₱30)")
-                    eco_bag = st.checkbox(
-                        "Eco-Bag / Reusable Laundry Bag (+₱50)"
-                    )
-                    vacuum = st.checkbox("Vacuum-Seal Packaging (+₱40)")
-
-                    if air_dry:
                         selected_addons.append({
-                            "name": "Air-Dry / Hang Dry Only",
+                            "name": "Hanger Service",
+                            "price": 5.00,
+                            "quantity": int(hanger_quantity)
+                        })
+
+                    else:
+
+                        selected_addons.append({
+                            "name": "Hanger Service",
                             "price": 30.00,
                             "quantity": 1
                         })
 
-                    if eco_bag:
-                        selected_addons.append({
-                            "name": "Eco-Bag / Reusable Laundry Bag",
-                            "price": 50.00,
-                            "quantity": 1
-                        })
+                st.markdown(
+                    '<div class="nl-group">'
+                    'Drying &amp; Folding Preferences</div>',
+                    unsafe_allow_html=True
+                )
 
-                    if vacuum:
-                        selected_addons.append({
-                            "name": "Vacuum-Seal Packaging",
-                            "price": 40.00,
-                            "quantity": 1
-                        })
+                col1, col2, col3 = st.columns(3)
+
+                with col1:
+                    air_dry = render_addon_card(
+                        "airdry", "Air-Dry / Hang Dry Only", "+₱30"
+                    )
+                with col2:
+                    eco_bag = render_addon_card(
+                        "ecobag", "Eco-Bag / Reusable Laundry Bag", "+₱50"
+                    )
+                with col3:
+                    vacuum = render_addon_card(
+                        "vacuum", "Vacuum-Seal Packaging", "+₱40"
+                    )
+
+                if air_dry:
+                    selected_addons.append({
+                        "name": "Air-Dry / Hang Dry Only",
+                        "price": 30.00,
+                        "quantity": 1
+                    })
+
+                if eco_bag:
+                    selected_addons.append({
+                        "name": "Eco-Bag / Reusable Laundry Bag",
+                        "price": 50.00,
+                        "quantity": 1
+                    })
+
+                if vacuum:
+                    selected_addons.append({
+                        "name": "Vacuum-Seal Packaging",
+                        "price": 40.00,
+                        "quantity": 1
+                    })
 
             with st.container(key="nl_section_6"):
 
-                section_header(6, "Payment Preference")
-
-                payment_preference = st.radio(
-                    "Preferred Payment Method",
-                    ["Cash", "GCash", "Maya"],
-                    horizontal=True
+                section_header(
+                    6, "Payment Preference",
+                    "Choose how you plan to pay at the shop."
                 )
+
+                payment_options = [
+                    ("Cash", "Pay in cash at the shop"),
+                    ("GCash", "Pay with GCash at the shop"),
+                    ("Maya", "Pay with Maya at the shop"),
+                ]
+
+                payment_columns = st.columns(3)
+
+                for column, (method, method_note) in zip(
+                    payment_columns, payment_options
+                ):
+
+                    is_chosen = (
+                        st.session_state["payment_preference_choice"]
+                        == method
+                    )
+
+                    with column:
+
+                        with st.container(key=f"pay_card_{method.lower()}"):
+
+                            badge = (
+                                '<div class="svc-badge">Selected</div>'
+                                if is_chosen else ""
+                            )
+                            selected_class = " selected" if is_chosen else ""
+
+                            st.markdown(
+                                f'<div class="svc-card compact'
+                                f'{selected_class}">'
+                                f'{badge}'
+                                f'<div class="svc-name">{method}</div>'
+                                f'<div class="svc-desc">{method_note}</div>'
+                                f'</div>',
+                                unsafe_allow_html=True
+                            )
+
+                            st.button(
+                                "Selected" if is_chosen else "Choose",
+                                key=f"pay_btn_{method.lower()}",
+                                on_click=set_payment_choice,
+                                args=(method,),
+                                use_container_width=True,
+                                type="primary" if is_chosen else "secondary"
+                            )
+
+                payment_preference = st.session_state[
+                    "payment_preference_choice"
+                ]
 
                 st.markdown(
                     '<p class="nl-note">Payment will be completed at the '
@@ -544,7 +710,7 @@ def render():
                     'and final price.</p>',
                     unsafe_allow_html=True
                 )
-                
+
         with summary_col:
 
             with st.container(key="nl_summary"):
@@ -561,7 +727,44 @@ def render():
 
                 estimated_total = service_total + add_ons_total
 
+                st.html(
+                    f"""
+                    <div style="
+                        background-color: #10132F;
+                        background-image: linear-gradient(135deg, #10132F, #1B2A5E);
+                        border-radius: 14px;
+                        padding: 18px 20px;
+                        margin: 6px 0 12px 0;
+                        color: #FFFFFF;
+                    ">
+                        <div style="
+                            color: #FFFFFF;
+                            font-size: 14px;
+                        ">
+                            Estimated Total
+                        </div>
+
+                        <div style="
+                            color: #FFFFFF;
+                            font-size: 34px;
+                            font-weight: 700;
+                            margin: 4px 0;
+                        ">
+                            ₱{estimated_total:,.2f}
+                        </div>
+
+                        <div style="
+                            color: #FFFFFF;
+                            font-size: 13px;
+                        ">
+                            Final amount will be confirmed by staff.
+                        </div>
+                    </div>
+                    """
+                )
+
                 receipt = (
+                    '<div class="nl-receipt">'
                     '<div class="nl-row"><div>Service</div>'
                     f'<div>{html.escape(str(selected_service[1]))}</div></div>'
                     '<div class="nl-row"><div>Estimated Weight</div>'
@@ -595,45 +798,12 @@ def render():
                 receipt += (
                     '<div class="nl-row"><div>Add-ons Total</div>'
                     f'<div>₱{add_ons_total:,.2f}</div></div>'
+                    '<div class="nl-row"><div>Payment</div>'
+                    f'<div>{html.escape(payment_preference)}</div></div>'
+                    '</div>'
                 )
 
                 st.markdown(receipt, unsafe_allow_html=True)
-
-                st.html(
-                    f"""
-                    <div style="
-                        background-color: #10132F;
-                        background-image: linear-gradient(135deg, #10132F, #1B2A5E);
-                        border-radius: 14px;
-                        padding: 20px;
-                        margin-top: 16px;
-                        color: #FFFFFF;
-                    ">
-                        <div style="
-                            color: #FFFFFF;
-                            font-size: 15px;
-                        ">
-                            Estimated Total
-                        </div>
-
-                        <div style="
-                            color: #FFFFFF;
-                            font-size: 32px;
-                            font-weight: 700;
-                            margin: 5px 0;
-                        ">
-                            ₱{estimated_total:,.2f}
-                        </div>
-
-                        <div style="
-                            color: #FFFFFF;
-                            font-size: 14px;
-                        ">
-                            Final amount will be confirmed by staff.
-                        </div>
-                    </div>
-                    """
-                )
 
                 st.info(
                     "After submitting your online order, bring your laundry "
