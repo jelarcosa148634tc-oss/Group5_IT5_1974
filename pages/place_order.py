@@ -8,7 +8,6 @@ from database import get_services, create_order
 def load_new_laundry_css():
     st.markdown(
         """<style>
-   The key is kept so the button/input rules in styles.py still apply. */
 div.st-key-new_laundry_card {
     background: transparent !important;
     border: none !important;
@@ -287,6 +286,71 @@ def section_header(step, title, subtitle=""):
     )
 
 
+def start_new_order():
+    """Button callback: wipe the form so the customer can place another order."""
+
+    for key in list(st.session_state.keys()):
+        if str(key).startswith(("new_laundry_", "addon_state_")):
+            del st.session_state[key]
+
+    for key in (
+        "selected_laundry_service",
+        "payment_preference_choice",
+        "submitted_order_id",
+    ):
+        st.session_state.pop(key, None)
+
+
+def render_order_submitted(order_id):
+    """Shown after an order is created. The form is hidden, so the order
+    cannot be submitted a second time by clicking again."""
+
+    with st.container(key="nl_section_done"):
+
+        st.success("Your laundry order has been submitted!")
+
+        st.markdown(
+            f"""
+            <div style="
+                background-color: #FFFFFF;
+                border: 1px solid #BFEAF5;
+                border-radius: 12px;
+                padding: 20px;
+                text-align: center;
+            ">
+                <div style="color: #64748B;">
+                    Your Order Reference
+                </div>
+                <div style="
+                    color: #168BD2;
+                    font-size: 30px;
+                    font-weight: 700;
+                    margin: 8px 0;
+                ">
+                    IWYWH-{int(order_id):04d}
+                </div>
+                <div style="color: #64748B; font-size: 15px;">
+                    Present this reference to our staff.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        st.info(
+            "Your payment is still unpaid. Staff will confirm the final "
+            "price after weighing your laundry."
+        )
+
+        st.button(
+            "Place Another Order",
+            key="new_laundry_place_another",
+            on_click=start_new_order,
+            type="primary",
+            use_container_width=True
+        )
+
+
 def toggle_state(state_key):
     st.session_state[state_key] = not st.session_state.get(state_key, False)
 
@@ -332,6 +396,10 @@ def render():
     load_new_laundry_css()
 
     st.title("New Laundry Order")
+
+    if st.session_state.get("submitted_order_id") is not None:
+        render_order_submitted(st.session_state["submitted_order_id"])
+        return
 
     services = get_services()
 
@@ -464,17 +532,20 @@ def render():
                     min_value=0.5,
                     max_value=100.0,
                     value=3.0,
-                    step=0.5
+                    step=0.5,
+                    key="new_laundry_weight"
                 )
 
                 separate_whites_coloreds = st.checkbox(
-                    "Separate white and colored clothes"
+                    "Separate white and colored clothes",
+                    key="new_laundry_separate"
                 )
 
                 notes = st.text_area(
                     "Special Care Notes",
                     placeholder="Enter special instructions...",
-                    height=85
+                    height=85,
+                    key="new_laundry_notes"
                 )
 
             with st.container(key="nl_section_4"):
@@ -483,7 +554,8 @@ def render():
 
                 detergent_preference = st.selectbox(
                     "Detergent Preference",
-                    ["Standard", "Hypoallergenic", "Own Detergent"]
+                    ["Standard", "Hypoallergenic", "Own Detergent"],
+                    key="new_laundry_detergent"
                 )
 
             with st.container(key="nl_section_5"):
@@ -577,7 +649,8 @@ def render():
                     with hanger_col1:
                         hanger_option = st.radio(
                             "Hanger Service Option",
-                            ["Per Piece (+₱5 each)", "Per Load (+₱30)"]
+                            ["Per Piece (+₱5 each)", "Per Load (+₱30)"],
+                            key="new_laundry_hanger_option"
                         )
 
                     if hanger_option == "Per Piece (+₱5 each)":
@@ -588,7 +661,8 @@ def render():
                                 min_value=1,
                                 max_value=100,
                                 value=1,
-                                step=1
+                                step=1,
+                                key="new_laundry_hanger_qty"
                             )
 
                         selected_addons.append({
@@ -833,9 +907,11 @@ def render():
 
                     else:
 
+                        new_order_id = None
+
                         try:
 
-                            order_id = create_order(
+                            new_order_id = create_order(
                                 customer_name=customer_name.strip(),
                                 contact=contact.strip(),
                                 service_id=selected_service[0],
@@ -849,41 +925,12 @@ def render():
                                 add_ons=selected_addons
                             )
 
-                            st.success("Your laundry order has been submitted!")
-
-                            st.markdown(
-                                f"""
-                                <div style="
-                                    background-color: #FFFFFF;
-                                    border: 1px solid #BFEAF5;
-                                    border-radius: 12px;
-                                    padding: 20px;
-                                    text-align: center;
-                                ">
-                                    <div style="color: #64748B;">
-                                        Your Order Reference
-                                    </div>
-                                    <div style="
-                                        color: #168BD2;
-                                        font-size: 30px;
-                                        font-weight: 700;
-                                        margin: 8px 0;
-                                    ">
-                                        IWYWH-{order_id:04d}
-                                    </div>
-                                    <div style="color: #64748B; font-size: 15px;">
-                                        Present this reference to our staff.
-                                    </div>
-                                </div>
-                                """,
-                                unsafe_allow_html=True
-                            )
-
-                            st.info(
-                                "Your payment is still unpaid. Staff will "
-                                "confirm the final price after weighing your "
-                                "laundry."
+                            st.session_state["submitted_order_id"] = (
+                                new_order_id
                             )
 
                         except Exception as error:
                             st.error(f"Unable to submit your order: {error}")
+
+                        if new_order_id is not None:
+                            st.rerun()
