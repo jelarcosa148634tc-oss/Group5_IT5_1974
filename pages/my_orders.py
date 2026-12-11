@@ -1,4 +1,3 @@
-
 import streamlit as st
 import json
 import html
@@ -613,6 +612,104 @@ div[class*="st-key-order_card_"]:hover {
     .tk-label { font-size: 11px; }
 }
 
+/* ---------- Payment page ---------- */
+.pay-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin: 6px 0 22px 0;
+}
+.pay-card {
+    border-radius: 16px;
+    padding: 18px 22px;
+    min-height: 118px;
+    color: #FFFFFF;
+    box-shadow: 0 4px 10px rgba(16, 19, 47, 0.18);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    -webkit-font-smoothing: antialiased;
+}
+.pay-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 14px 24px rgba(16, 19, 47, 0.28);
+}
+.pay-card .pk {
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 600;
+}
+.pay-card .pv {
+    color: #FFFFFF;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+}
+.pay-card .pn {
+    color: #FFFFFF;
+    font-size: 13px;
+    margin-top: 6px;
+}
+.pay-howto {
+    background: #EAF5FC;
+    border: 1px solid #BFE0F2;
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    color: #10132F;
+    font-size: 15px;
+}
+.pay-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: #FFFFFF;
+    border: 1px solid #D5E5EE;
+    border-radius: 16px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(16, 19, 47, 0.06);
+    transition: transform 0.25s ease, box-shadow 0.25s ease,
+                border-color 0.25s ease;
+}
+.pay-row:hover {
+    transform: translateY(-2px);
+    border-color: #9CCBE8;
+    box-shadow: 0 10px 22px rgba(22, 139, 210, 0.16);
+}
+.pay-main {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+.pay-ref {
+    color: #10132F;
+    font-size: 17px;
+    font-weight: 700;
+}
+.pay-meta {
+    color: #4B5B70;
+    font-size: 14px;
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+}
+.pay-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+.pay-amt {
+    color: #10132F;
+    font-size: 22px;
+    font-weight: 700;
+}
+.pay-amt.pending {
+    color: #7A4B07;
+    font-size: 15px;
+}
+
 /* ---------- Edit / cancel icon buttons (colors come from styles.py) ---------- */
 [class*="st-key-edit_icon_"] button,
 [class*="st-key-delete_icon_"] button {
@@ -833,6 +930,168 @@ def render_order_card(order, show_actions=False):
 
 
 
+def column_value(order, index, default=None):
+    """Safely read a column from an order row."""
+
+    if len(order) > index and order[index] is not None:
+        return order[index]
+
+    return default
+
+
+def payment_row_html(order):
+
+    order_id = order[0]
+    service_name = html.escape(str(order[4]))
+    estimated_kg = order[5]
+    actual_kg = order[6]
+    total_amount = order[7]
+    created_at = html.escape(str(order[9]))
+    order_status = html.escape(str(order[10]))
+    is_paid = order[11] == "Paid"
+
+    if actual_kg is not None:
+        weight_text = f"{float(actual_kg):.1f} kg"
+    else:
+        weight_text = f"{float(estimated_kg):.1f} kg (estimated)"
+
+    if is_paid:
+
+        method = html.escape(
+            str(column_value(order, 18) or column_value(order, 14, "Not recorded"))
+        )
+        paid_at = html.escape(str(column_value(order, 21, "Not available")))
+        received = float(column_value(order, 19, 0) or 0)
+        change = float(column_value(order, 20, 0) or 0)
+
+        meta = (
+            f'<div class="pay-meta">{service_name} · {weight_text}</div>'
+            f'<div class="pay-meta">Paid on {paid_at} · {method}'
+            f' · Received ₱{received:,.2f} · Change ₱{change:,.2f}</div>'
+        )
+
+        badge = badge_html("Paid", "#DCF5E6", "#14633B")
+
+    else:
+
+        method = html.escape(
+            str(column_value(order, 14, "Not specified"))
+        )
+
+        meta = (
+            f'<div class="pay-meta">{service_name} · {weight_text}</div>'
+            f'<div class="pay-meta">Submitted {created_at} · '
+            f'Order status: {order_status} · Preferred: {method}</div>'
+        )
+
+        badge = badge_html("Unpaid", "#FEF3C7", "#92400E")
+
+    if total_amount is not None:
+        amount = f'<div class="pay-amt">₱{float(total_amount):,.2f}</div>'
+    else:
+        amount = (
+            '<div class="pay-amt pending">'
+            'Final price to be confirmed</div>'
+        )
+
+    return (
+        '<div class="pay-row">'
+        '<div class="pay-main">'
+        f'<div class="pay-ref">Order IWYWH-{order_id:04d}</div>'
+        f'{meta}'
+        '</div>'
+        f'<div class="pay-side">{amount}{badge}</div>'
+        '</div>'
+    )
+
+
+def render_payment_page(orders):
+
+    st.title("Payment")
+
+    st.markdown(
+        '<div class="pg-sub">'
+        '<div>See your balance and the payment status of your orders.</div>'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    payment_orders = [
+        order for order in orders
+        if order[10] != "Cancelled"
+    ]
+
+    if not payment_orders:
+        st.info("No payment records available yet.")
+        return
+
+    paid_orders = [o for o in payment_orders if o[11] == "Paid"]
+    unpaid_orders = [o for o in payment_orders if o[11] != "Paid"]
+
+    total_paid = sum(float(o[7] or 0) for o in paid_orders)
+    balance = sum(float(o[7] or 0) for o in unpaid_orders)
+    awaiting_price = sum(1 for o in unpaid_orders if o[7] is None)
+
+    if awaiting_price:
+        balance_note = f"{awaiting_price} order(s) waiting for the final price"
+    elif unpaid_orders:
+        balance_note = "Pay at the shop"
+    else:
+        balance_note = "You are all paid up"
+
+    st.markdown(
+        '<div class="pay-grid">'
+        '<div class="pay-card" '
+        'style="background: linear-gradient(135deg, #B42318, #D92D20);">'
+        '<div class="pk">Balance to Pay</div>'
+        f'<div class="pv">₱{balance:,.2f}</div>'
+        f'<div class="pn">{balance_note}</div></div>'
+        '<div class="pay-card" '
+        'style="background: linear-gradient(135deg, #187A41, #2A9D5C);">'
+        '<div class="pk">Total Paid</div>'
+        f'<div class="pv">₱{total_paid:,.2f}</div>'
+        f'<div class="pn">{len(paid_orders)} paid order(s)</div></div>'
+        '<div class="pay-card" '
+        'style="background: linear-gradient(135deg, #B94F06, #D9690F);">'
+        '<div class="pk">Unpaid Orders</div>'
+        f'<div class="pv">{len(unpaid_orders)}</div>'
+        '<div class="pn">Waiting for payment</div></div>'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="pay-howto">Payments are made at the shop after staff '
+        'weighs your laundry and confirms the final price.</div>',
+        unsafe_allow_html=True
+    )
+
+    unpaid_tab, paid_tab = st.tabs([
+        f"Unpaid ({len(unpaid_orders)})",
+        f"Paid ({len(paid_orders)})"
+    ])
+
+    with unpaid_tab:
+
+        if unpaid_orders:
+            st.markdown(
+                "".join(payment_row_html(o) for o in unpaid_orders),
+                unsafe_allow_html=True
+            )
+        else:
+            st.success("You have no unpaid orders.")
+
+    with paid_tab:
+
+        if paid_orders:
+            st.markdown(
+                "".join(payment_row_html(o) for o in paid_orders),
+                unsafe_allow_html=True
+            )
+        else:
+            st.info("No completed payments yet.")
+
+
 def render(page="Active Orders"):
 
     load_order_css()
@@ -865,24 +1124,9 @@ def render(page="Active Orders"):
 
     elif page == "Payment":
 
-        st.title("Payment")
-        st.caption(
-            "View the payment status of your laundry orders."
-        )
+        render_payment_page(orders)
 
-        payment_orders = [
-            order for order in orders
-            if order[10] != "Cancelled"
-        ]
 
-        if not payment_orders:
-            st.info("No payment records available yet.")
-            return
-
-        for order in payment_orders:
-            render_order_card(order)
-
-    
     elif page == "Today's Order":
 
         today = date.today()
