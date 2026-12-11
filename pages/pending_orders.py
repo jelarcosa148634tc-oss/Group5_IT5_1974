@@ -1,15 +1,12 @@
 import streamlit as st
+
 from database import get_orders
+import ui_kit as ui
 
 
 def render():
 
-    st.title("📋 Pending Laundry Orders")
-
-    st.write(
-        "View customer orders that have been submitted "
-        "online and are waiting for laundry drop-off."
-    )
+    ui.load_ui_css("staff")
 
     orders = get_orders()
 
@@ -18,9 +15,11 @@ def render():
         if order[10] == "Online Order Submitted"
     ]
 
-    st.metric("Pending Orders", len(pending_orders))
-
-    st.divider()
+    ui.page_header(
+        "Pending Laundry Orders",
+        "Customer orders submitted online and waiting for laundry drop-off.",
+        pill=f"{len(pending_orders)} pending"
+    )
 
     if not pending_orders:
         st.success("There are no pending orders right now.")
@@ -36,30 +35,30 @@ def render():
         notes = order[8]
         created_at = order[9]
 
-        with st.container(border=True):
+        card = (
+            '<div class="k-card">'
+            '<div class="k-top"><div>'
+            f'<div class="k-ref">{ui.ref(order_id)}</div>'
+            f'<div class="k-date">Submitted: {ui.esc(created_at)}</div>'
+            '</div>'
+            f'{ui.status_badge("Online Order Submitted")}'
+            '</div>'
+            + ui.tiles([
+                ("Customer Name", ui.esc(customer_name)),
+                ("Contact Information", ui.esc(contact or "Not provided")),
+                ("Laundry Service", ui.esc(service_name)),
+                ("Estimated Weight", f"{float(estimated_kg):.1f} kg"),
+            ])
+        )
 
-            st.subheader(f"FF-{order_id:04d}")
+        if notes:
+            card += ui.note_block("Special Instructions", notes)
 
-            st.caption(f"Submitted: {created_at}")
+        card += ui.callout(
+            "Waiting for customer to bring laundry to the shop.",
+            "warn"
+        )
 
-            col1, col2 = st.columns(2)
+        card += '</div>'
 
-            with col1:
-                st.write("**Customer Name**")
-                st.write(customer_name)
-
-                st.write("**Contact Information**")
-                st.write(contact or "Not provided")
-
-            with col2:
-                st.write("**Laundry Service**")
-                st.write(service_name)
-
-                st.write("**Estimated Weight**")
-                st.write(f"{estimated_kg:.1f} kg")
-
-            if notes:
-                st.write("**Special Instructions**")
-                st.info(notes)
-
-            st.warning("Waiting for customer to bring laundry to the shop.")
+        st.markdown(card, unsafe_allow_html=True)
