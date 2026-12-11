@@ -4,6 +4,36 @@ from database import get_orders
 import ui_kit as ui
 
 
+def search_text(order):
+    """Everything a staff member might type to find this order."""
+
+    order_id = int(order[0])
+
+    parts = [
+        f"IWYWH-{order_id:04d}",
+        f"{order_id:04d}",
+        str(order_id),
+        order[1],                                   # customer name
+        order[2],                                   # contact number
+        order[4],                                   # service
+        order[5],                                   # estimated weight
+        f"{float(order[5]):.1f} kg",
+        order[8],                                   # special instructions
+        order[9],                                   # date submitted
+        order[13] if len(order) > 13 else "",       # detergent
+        order[14] if len(order) > 14 else "",       # preferred payment
+        order[15] if len(order) > 15 else "",       # location
+    ]
+
+    for addon in ui.get_addons(order):
+        try:
+            parts.append(addon.get("name", ""))
+        except AttributeError:
+            pass
+
+    return " ".join(str(part) for part in parts if part is not None).lower()
+
+
 def render():
 
     ui.load_ui_css("staff")
@@ -25,7 +55,43 @@ def render():
         st.success("There are no pending orders right now.")
         return
 
-    for order in pending_orders:
+    # SEARCH
+    with st.container(key="kc_search"):
+
+        query = st.text_input(
+            "Search Pending Orders",
+            placeholder=(
+                "Search by order number, customer, contact, location, "
+                "service, add-on, notes or date..."
+            ),
+            key="staff_pending_search"
+        )
+
+    terms = query.lower().split()
+
+    if terms:
+        filtered_orders = [
+            order for order in pending_orders
+            if all(term in search_text(order) for term in terms)
+        ]
+    else:
+        filtered_orders = pending_orders
+
+    if terms:
+        st.markdown(
+            ui.callout(
+                f"Showing {len(filtered_orders)} of "
+                f"{len(pending_orders)} pending orders",
+                "info"
+            ),
+            unsafe_allow_html=True
+        )
+
+    if not filtered_orders:
+        st.warning("No pending orders match your search.")
+        return
+
+    for order in filtered_orders:
 
         order_id = order[0]
         customer_name = order[1]
@@ -34,6 +100,8 @@ def render():
         estimated_kg = order[5]
         notes = order[8]
         created_at = order[9]
+        preferred_payment = order[14] if len(order) > 14 else None
+        location = order[15] if len(order) > 15 else ""
 
         card = (
             '<div class="k-card">'
@@ -46,9 +114,12 @@ def render():
             + ui.tiles([
                 ("Customer Name", ui.esc(customer_name)),
                 ("Contact Information", ui.esc(contact or "Not provided")),
+                ("Location", ui.esc(location or "Not provided")),
                 ("Laundry Service", ui.esc(service_name)),
                 ("Estimated Weight", f"{float(estimated_kg):.1f} kg"),
+                ("Preferred Payment", ui.esc(preferred_payment or "Not specified")),
             ])
+            + ui.addon_chips(order)
         )
 
         if notes:
