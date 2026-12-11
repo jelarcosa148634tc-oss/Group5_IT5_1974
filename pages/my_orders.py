@@ -52,52 +52,6 @@ def get_current_stage(order):
     return 0
 
 
-def render_progress_tracker(order):
-
-    current_stage = get_current_stage(order)
-    is_completed = order[10] == "Claimed"
-
-    tracker_html = """
-    <style>
-    .laundry-tracker {
-        display: flex;
-        justify-content: space-between;
-        gap: 4px;
-        margin: 25px 0 15px 0;
-    }
-
-    .tracker-stage {
-        flex: 1;
-        min-width: 0;
-        text-align: center;
-    }
-
-    .tracker-circle {
-        width: 30px;
-        height: 30px;
-        border-radius: 50%;
-        margin: 0 auto 8px auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 14px;
-        font-weight: 700;
-        color: white;
-    }
-
-    .tracker-label {
-        font-size: 11px;
-        font-weight: 600;
-        color: #10132F;
-        line-height: 1.3;
-        overflow-wrap: anywhere;
-    }
-    </style>
-
-    <div class="laundry-tracker">
-    """
-
-    
 
 def get_addons(order):
 
@@ -117,62 +71,30 @@ def render_progress_tracker(order):
     current_stage = get_current_stage(order)
     is_completed = order[10] == "Claimed"
 
-    st.divider()
-
-    columns = st.columns(6)
+    steps = ""
 
     for index, stage in enumerate(TRACKER_STAGES):
 
         if is_completed or index < current_stage:
-            background = "#238B57"
-            text_color = "#FFFFFF"
-            symbol = "✓"
+            state, symbol = "done", "✓"
 
         elif index == current_stage:
-            background = "#E6AC25"
-            text_color = "#10132F"
-            symbol = str(index + 1)
+            state, symbol = "current", str(index + 1)
 
         else:
-            background = "#D1D5DB"
-            text_color = "#10132F"
-            symbol = str(index + 1)
+            state, symbol = "todo", str(index + 1)
 
-        with columns[index]:
+        steps += (
+            f'<div class="tk-step {state}">'
+            f'<div class="tk-dot">{symbol}</div>'
+            f'<div class="tk-label">{html.escape(stage)}</div>'
+            f'</div>'
+        )
 
-            st.markdown(
-                f"""
-                <div style="text-align: center;">
-                    <div style="
-                        width: 46px;
-                        height: 46px;
-                        border-radius: 50%;
-                        background-color: {background};
-                        color: {text_color};
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        font-size: 19px;
-                        font-weight: 700;
-                        margin: 0 auto 10px auto;
-                    ">
-                        {symbol}
-                    </div>
-                    <p style="
-                        color: #10132F;
-                        font-size: 14px;
-                        font-weight: 700;
-                        line-height: 1.4;
-                        margin: 0;
-                    ">
-                        {stage}
-                    </p>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-    st.divider()
+    st.markdown(
+        f'<div class="tk">{steps}</div>',
+        unsafe_allow_html=True
+    )
 
 def render_edit_form(order):
 
@@ -352,9 +274,9 @@ def render_edit_form(order):
                     "This order can no longer be edited."
                 )
 
-        if discarded:
-            st.session_state[edit_key] = False
-            st.rerun()
+    if discarded:
+        st.session_state[edit_key] = False
+        st.rerun()
 
 
 
@@ -448,6 +370,280 @@ def show_cancel_dialog(order):
 
 
 
+STATUS_STYLES = {
+    "Online Order Submitted": ("#E3F0FB", "#0F4C81"),
+    "Laundry Received": ("#E0F5F2", "#0F5F59"),
+    "Processing": ("#FEF3C7", "#92400E"),
+    "Folding / Pressing": ("#FFE8D1", "#9A3F08"),
+    "Ready for Pickup": ("#DCF5E6", "#14633B"),
+    "Claimed": ("#DCF5E6", "#14633B"),
+    "Cancelled": ("#FDE8E7", "#991B1B"),
+}
+
+
+def load_order_css():
+    st.markdown(
+        """<style>
+/* ---------- Page header ---------- */
+.pg-sub {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: -8px 0 20px 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: #10132F;
+}
+.pg-count {
+    background: #168BD2;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 4px 14px;
+    border-radius: 20px;
+}
+
+/* ---------- Order card (overrides the green card in styles.py) ---------- */
+div[class*="st-key-order_card_"] {
+    background: #FFFFFF !important;
+    border: 1px solid #D5E5EE !important;
+    border-radius: 18px !important;
+    padding: 22px 24px !important;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 14px rgba(16, 19, 47, 0.07);
+    transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+div[class*="st-key-order_card_"]:hover {
+    border-color: #9CCBE8 !important;
+    box-shadow: 0 12px 26px rgba(22, 139, 210, 0.18);
+}
+
+.oc-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.oc-ref {
+    color: #10132F;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.oc-date {
+    color: #4B5B70;
+    font-size: 14px;
+    font-weight: 500;
+    margin-top: 2px;
+}
+.oc-badge {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* ---------- Details grid ---------- */
+.oc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    margin-top: 6px;
+}
+.oc-tile {
+    background: #F5FAFD;
+    border: 1px solid #E1EDF4;
+    border-radius: 12px;
+    padding: 12px 14px;
+    min-width: 0;
+}
+.oc-tile.hl {
+    background: #10132F;
+    border-color: #10132F;
+}
+.oc-k {
+    color: #4B5B70;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.oc-v {
+    color: #10132F;
+    font-size: 16px;
+    font-weight: 600;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+}
+.oc-tile.hl .oc-k {
+    color: #BFEAF5;
+}
+.oc-tile.hl .oc-v {
+    color: #FFFFFF;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.oc-label {
+    color: #4B5B70;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin: 16px 0 8px 0;
+}
+.oc-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.oc-chip {
+    background: #EAF5FC;
+    border: 1px solid #BFE0F2;
+    color: #0F4C81;
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.oc-note {
+    background: #FFFBEB;
+    border: 1px solid #F2E2A8;
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: #10132F;
+    font-size: 15px;
+}
+.oc-callout {
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-top: 16px;
+    font-size: 15px;
+    font-weight: 600;
+    border: 1px solid;
+}
+.oc-callout.ok {
+    background: #E8F7EE;
+    border-color: #BFE6CE;
+    color: #14633B;
+}
+.oc-callout.warn {
+    background: #FFF6DD;
+    border-color: #F2DCA0;
+    color: #7A4B07;
+}
+
+/* ---------- Progress tracker ---------- */
+.tk {
+    display: flex;
+    padding: 18px 0 14px 0;
+    margin: 14px 0 16px 0;
+    border-top: 1px solid #E3EEF4;
+    border-bottom: 1px solid #E3EEF4;
+}
+.tk-step {
+    flex: 1;
+    position: relative;
+    text-align: center;
+    min-width: 0;
+}
+.tk-step:not(:first-child)::before {
+    content: "";
+    position: absolute;
+    top: 19px;
+    right: 50%;
+    width: 100%;
+    height: 5px;
+    background: #D1D5DB;
+    z-index: 0;
+}
+.tk-step.done:not(:first-child)::before,
+.tk-step.current:not(:first-child)::before {
+    background: #238B57;
+}
+.tk-dot {
+    position: relative;
+    z-index: 1;
+    width: 43px;
+    height: 43px;
+    border-radius: 50%;
+    margin: 0 auto 8px auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 700;
+}
+.tk-step.done .tk-dot {
+    background: #238B57;
+    color: #FFFFFF;
+}
+.tk-step.current .tk-dot {
+    background: #E6AC25;
+    color: #10132F;
+    animation: tkPulse 1.8s ease-out infinite;
+}
+.tk-step.todo .tk-dot {
+    background: #D1D5DB;
+    color: #374151;
+}
+.tk-label {
+    color: #10132F;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    padding: 0 4px;
+    overflow-wrap: anywhere;
+}
+.tk-step.todo .tk-label {
+    color: #4B5B70;
+    font-weight: 600;
+}
+@keyframes tkPulse {
+    0%   { box-shadow: 0 0 0 0 rgba(230, 172, 37, 0.55); }
+    70%  { box-shadow: 0 0 0 11px rgba(230, 172, 37, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(230, 172, 37, 0); }
+}
+@media (max-width: 700px) {
+    .tk-dot { width: 34px; height: 34px; font-size: 15px; }
+    .tk-step:not(:first-child)::before { top: 15px; }
+    .tk-label { font-size: 11px; }
+}
+
+/* ---------- Edit / cancel icon buttons (colors come from styles.py) ---------- */
+[class*="st-key-edit_icon_"] button,
+[class*="st-key-delete_icon_"] button {
+    transition: transform 0.2s ease;
+}
+[class*="st-key-edit_icon_"] button:hover,
+[class*="st-key-delete_icon_"] button:hover {
+    transform: translateY(-2px);
+}
+</style>""",
+        unsafe_allow_html=True,
+    )
+
+
+def badge_html(text, background, color):
+    return (
+        f'<div class="oc-badge" '
+        f'style="background:{background};color:{color};">'
+        f'{html.escape(str(text))}</div>'
+    )
+
+
+def tile_html(label, value_html, extra_class=""):
+    return (
+        f'<div class="oc-tile {extra_class}">'
+        f'<div class="oc-k">{label}</div>'
+        f'<div class="oc-v">{value_html}</div>'
+        f'</div>'
+    )
+
+
 def render_order_card(order, show_actions=False):
 
     order_id = order[0]
@@ -463,12 +659,12 @@ def render_order_card(order, show_actions=False):
     payment_status = order[11]
 
     payment_method = (
-        order[14] if len(order) > 14 else "Not specified"
-    )
+        order[14] if len(order) > 14 else None
+    ) or "Not specified"
 
     customer_location = (
         order[15] if len(order) > 15 else ""
-    )
+    ) or ""
 
     addons = get_addons(order)
 
@@ -481,6 +677,19 @@ def render_order_card(order, show_actions=False):
     edit_key = f"edit_order_{order_id}"
     confirm_key = f"confirm_cancel_{order_id}"
 
+    status_background, status_color = STATUS_STYLES.get(
+        status, ("#E5E7EB", "#374151")
+    )
+
+    header_html = (
+        '<div class="oc-top"><div>'
+        f'<div class="oc-ref">Order IWYWH-{order_id:04d}</div>'
+        f'<div class="oc-date">Submitted: {html.escape(str(created_at))}</div>'
+        '</div>'
+        f'{badge_html(status, status_background, status_color)}'
+        '</div>'
+    )
+
     with st.container(key=f"order_card_{order_id}", border=True):
 
         if can_manage:
@@ -492,7 +701,7 @@ def render_order_card(order, show_actions=False):
             )
 
             with header_col:
-                st.subheader(f"Order IWYWH-{order_id:04d}")
+                st.markdown(header_html, unsafe_allow_html=True)
 
             with actions_col:
                 with st.container(
@@ -522,74 +731,54 @@ def render_order_card(order, show_actions=False):
                         st.rerun()
 
         else:
-            st.subheader(f"Order IWYWH-{order_id:04d}")
-
-
-        st.markdown(
-            f"""
-            <p style="
-                font-size: 16px;
-                font-weight: 600;
-                color: #10132F;
-                margin-top: -5px;
-                margin-bottom: 15px;
-            ">
-                Submitted: {created_at}
-            </p>
-            """,
-            unsafe_allow_html=True
-        )
+            st.markdown(header_html, unsafe_allow_html=True)
 
         if show_actions:
             render_progress_tracker(order)
 
-        col1, col2 = st.columns(2)
+        payment_background, payment_color = (
+            ("#DCF5E6", "#14633B")
+            if payment_status == "Paid"
+            else ("#FEF3C7", "#92400E")
+        )
 
-        with col1:
+        actual_text = (
+            f"{actual_kg:.1f} kg"
+            if actual_kg is not None
+            else "Not yet weighed"
+        )
 
-            st.write("**Customer**")
-            st.write(customer_name)
+        amount_text = (
+            f"₱{total_amount:,.2f}"
+            if total_amount is not None
+            else "To be confirmed"
+        )
 
-            st.write("**Contact Number**")
-            st.write(contact or "Not provided")
-
-            st.write("**Location**")
-            st.write(customer_location or "Not provided")
-
-            st.write("**Service**")
-            st.write(service_name)
-
-            st.write("**Estimated Weight**")
-            st.write(f"{estimated_kg:.1f} kg")
-
-            st.write("**Actual Weight**")
-            st.write(
-                f"{actual_kg:.1f} kg"
-                if actual_kg is not None
-                else "Not yet weighed"
+        details = (
+            '<div class="oc-grid">'
+            + tile_html("Customer", html.escape(str(customer_name)))
+            + tile_html(
+                "Contact Number", html.escape(str(contact or "Not provided"))
             )
-
-        with col2:
-
-            st.write("**Order Status**")
-            st.info(status)
-
-            st.write("**Payment Status**")
-            st.write(payment_status)
-
-            st.write("**Payment Method**")
-            st.write(payment_method)
-
-            st.write("**Final Amount**")
-            st.write(
-                f"₱{total_amount:,.2f}"
-                if total_amount is not None
-                else "To be confirmed"
+            + tile_html(
+                "Location",
+                html.escape(str(customer_location or "Not provided"))
             )
+            + tile_html("Service", html.escape(str(service_name)))
+            + tile_html("Estimated Weight", f"{estimated_kg:.1f} kg")
+            + tile_html("Actual Weight", actual_text)
+            + tile_html("Payment Method", html.escape(str(payment_method)))
+            + tile_html(
+                "Payment Status",
+                badge_html(payment_status, payment_background, payment_color)
+            )
+            + tile_html("Final Amount", amount_text, "hl")
+            + '</div>'
+        )
 
         if addons:
 
-            st.write("**Selected Add-ons**")
+            chips = ""
 
             for addon in addons:
 
@@ -598,26 +787,43 @@ def render_order_card(order, show_actions=False):
                     int(addon.get("quantity", 1))
                 )
 
-                st.write(
-                    f"- {addon.get('name', 'Add-on')} — "
-                    f"₱{addon_total:,.2f}"
+                chips += (
+                    '<div class="oc-chip">'
+                    f'{html.escape(str(addon.get("name", "Add-on")))}'
+                    f' · ₱{addon_total:,.2f}</div>'
                 )
 
+            details += (
+                '<div class="oc-label">Selected Add-ons</div>'
+                f'<div class="oc-chips">{chips}</div>'
+            )
+
         if notes:
-            st.write("**Special Instructions**")
-            st.write(notes)
+            details += (
+                '<div class="oc-label">Special Instructions</div>'
+                f'<div class="oc-note">{html.escape(str(notes))}</div>'
+            )
 
         if status == "Ready for Pickup":
-            st.success("Your laundry is ready for pickup.")
+            details += (
+                '<div class="oc-callout ok">'
+                'Your laundry is ready for pickup.</div>'
+            )
 
         elif status == "Claimed":
-            st.success("Your laundry order is completed.")
+            details += (
+                '<div class="oc-callout ok">'
+                'Your laundry order is completed.</div>'
+            )
 
         elif status == "Online Order Submitted":
-            st.warning(
-                "Please bring your laundry to the shop "
-                "and present your order reference."
+            details += (
+                '<div class="oc-callout warn">'
+                'Please bring your laundry to the shop '
+                'and present your order reference.</div>'
             )
+
+        st.markdown(details, unsafe_allow_html=True)
 
         if can_manage and st.session_state.get(edit_key) == "open":
             show_edit_dialog(order)
@@ -629,30 +835,26 @@ def render_order_card(order, show_actions=False):
 
 def render(page="Active Orders"):
 
+    load_order_css()
+
     orders = get_orders()
 
     if page == "Active Orders":
-
-        st.title("Active Orders")
-        st.markdown(
-            """
-            <p style="
-                font-size: 17px;
-                font-weight: 600;
-                color: #10132F;
-                margin-top: -8px;
-                margin-bottom: 20px;
-            ">
-                Track the progress of your laundry orders.
-            </p>
-            """,
-            unsafe_allow_html=True
-        )
 
         active_orders = [
             order for order in orders
             if order[10] not in ["Claimed", "Cancelled"]
         ]
+
+        st.title("Active Orders")
+
+        st.markdown(
+            '<div class="pg-sub">'
+            '<div>Track the progress of your laundry orders.</div>'
+            f'<div class="pg-count">{len(active_orders)} active</div>'
+            '</div>',
+            unsafe_allow_html=True
+        )
 
         if not active_orders:
             st.info("There are no active orders at the moment.")
