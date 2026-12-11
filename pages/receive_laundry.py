@@ -1,14 +1,16 @@
 import streamlit as st
-from database import get_orders, receive_laundry
+
+from database import get_orders, get_services, receive_laundry
+import ui_kit as ui
 
 
 def render():
 
-    st.title("🧺 Receive Customer Laundry")
+    ui.load_ui_css("staff")
 
-    st.write(
-        "Verify the customer's online order, weigh the laundry, "
-        "and confirm the final service charge."
+    ui.page_header(
+        "Receive Customer Laundry",
+        "Verify the online order, weigh the laundry, and confirm the final charge."
     )
 
     orders = get_orders()
@@ -22,100 +24,97 @@ def render():
         st.info("There are no online orders waiting for laundry drop-off.")
         return
 
-    st.subheader("Orders Awaiting Drop-off")
+    left_col, right_col = st.columns([1.5, 1], gap="large")
 
-    selected_order = st.selectbox(
-        "Select Customer Order",
-        pending_orders,
-        format_func=lambda order: (
-            f"FF-{order[0]:04d} | {order[1]} | "
-            f"{order[4]} | Estimated: {order[5]:.1f} kg"
-        )
-    )
+    with left_col:
 
-    st.divider()
+        with st.container(key="kc_pick"):
 
-    st.subheader("Order Information")
+            ui.section_title("Orders Awaiting Drop-off", len(pending_orders))
 
-    col1, col2 = st.columns(2)
+            selected_order = st.selectbox(
+                "Select Customer Order",
+                pending_orders,
+                format_func=lambda order: (
+                    f"{ui.ref(order[0])} | {order[1]} | "
+                    f"{order[4]} | Estimated: {order[5]:.1f} kg"
+                )
+            )
 
-    with col1:
-        st.write("**Order Reference**")
-        st.write(f"FF-{selected_order[0]:04d}")
+        with st.container(key="kc_info"):
 
-        st.write("**Customer Name**")
-        st.write(selected_order[1])
+            ui.section_title("Order Information")
 
-        st.write("**Contact**")
-        st.write(selected_order[2] or "Not provided")
+            info = ui.tiles([
+                ("Order Reference", ui.ref(selected_order[0])),
+                ("Customer Name", ui.esc(selected_order[1])),
+                ("Contact", ui.esc(selected_order[2] or "Not provided")),
+                ("Laundry Service", ui.esc(selected_order[4])),
+                ("Estimated Weight", f"{float(selected_order[5]):.1f} kg"),
+            ])
 
-    with col2:
-        st.write("**Laundry Service**")
-        st.write(selected_order[4])
+            if selected_order[8]:
+                info += ui.note_block(
+                    "Special Instructions", selected_order[8]
+                )
 
-        st.write("**Estimated Weight**")
-        st.write(f"{selected_order[5]:.1f} kg")
+            st.markdown(info, unsafe_allow_html=True)
 
-    if selected_order[8]:
-        st.write("**Special Instructions**")
-        st.info(selected_order[8])
+    with right_col:
 
-    st.divider()
+        with st.container(key="kc_sticky"):
 
-    st.subheader("Weigh Laundry")
+            ui.section_title("Weigh Laundry")
 
-    actual_weight = st.number_input(
-        "Actual Laundry Weight (kg)",
-        min_value=0.1,
-        max_value=100.0,
-        value=float(selected_order[5]),
-        step=0.1
-    )
+            actual_weight = st.number_input(
+                "Actual Laundry Weight (kg)",
+                min_value=0.1,
+                max_value=100.0,
+                value=float(selected_order[5]),
+                step=0.1
+            )
 
-    service_price = next(
-        (
-            service[3]
-            for service in __import__(
-                "database"
-            ).get_services()
-            if service[0] == selected_order[3]
-        ),
-        None
-    )
+            service_price = next(
+                (
+                    service[3]
+                    for service in get_services()
+                    if service[0] == selected_order[3]
+                ),
+                None
+            )
 
-    if service_price is None:
-        st.error("The original service is no longer available.")
-        return
+            if service_price is None:
+                st.error("The original service is no longer available.")
+                return
 
-    final_amount = actual_weight * service_price
+            final_amount = actual_weight * service_price
 
-    st.metric(
-        "Final Laundry Charge",
-        f"₱{final_amount:,.2f}"
-    )
+            st.markdown(
+                ui.money_box(
+                    "Final Laundry Charge",
+                    ui.peso(final_amount),
+                    f"{actual_weight:.1f} kg × ₱{service_price:.2f} per kg"
+                ),
+                unsafe_allow_html=True
+            )
 
-    st.caption(
-        f"Calculation: {actual_weight:.1f} kg × "
-        f"₱{service_price:.2f} per kg"
-    )
+            if st.button(
+                "Confirm Laundry Received",
+                type="primary",
+                use_container_width=True
+            ):
 
-    if st.button(
-        "Confirm Laundry Received",
-        type="primary",
-        use_container_width=True
-    ):
+                receive_laundry(
+                    selected_order[0],
+                    actual_weight,
+                    final_amount
+                )
 
-        receive_laundry(
-            selected_order[0],
-            actual_weight,
-            final_amount
-        )
+                st.success(
+                    f"Order {ui.ref(selected_order[0])} "
+                    "has been marked as Laundry Received!"
+                )
 
-        st.success(
-            f"Order FF-{selected_order[0]:04d} "
-            "has been marked as Laundry Received!"
-        )
-
-        st.info(
-            "The customer can now proceed with payment at the shop."
-        )
+                st.info(
+                    "The customer can now proceed with payment at the shop."
+                )
