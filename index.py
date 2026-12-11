@@ -643,8 +643,8 @@ if role == "Customer":
         my_orders.render(page)
 
     elif page == "Payment":
-        payments.render()
-
+        my_orders.render(page)
+        
     elif page == "Today's Order":
         my_orders.render(page)
 
