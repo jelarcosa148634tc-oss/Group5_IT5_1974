@@ -38,48 +38,35 @@ def render():
 
     st.markdown(
         """<style>
-/* Four tabs as equal-width button-like tabs that fit the screen */
-[data-testid="stMain"] div[data-baseweb="tab-list"] {
-    display: flex !important;
-    gap: 10px !important;
-    width: 100% !important;
-    border-bottom: none !important;
-    padding: 4px 0 8px 0 !important;
-}
-[data-testid="stMain"] button[data-baseweb="tab"] {
-    flex: 1 1 0 !important;
-    height: 52px !important;
-    justify-content: center !important;
-    background: #FFFFFF !important;
-    border: 1.5px solid #C9D8EC !important;
+/* Four section buttons, equal width, fit the screen */
+[class*="st-key-mtab_"] button {
+    height: 54px !important;
     border-radius: 12px !important;
+    border: 1.5px solid #C9D8EC !important;
+    background: #FFFFFF !important;
     box-shadow: 0 2px 6px rgba(23, 63, 115, 0.08) !important;
     transition: all 0.18s ease !important;
 }
-[data-testid="stMain"] button[data-baseweb="tab"] p {
+[class*="st-key-mtab_"] button p {
     color: #173F73 !important;
     font-size: 16px !important;
     font-weight: 700 !important;
     white-space: nowrap !important;
 }
-[data-testid="stMain"] button[data-baseweb="tab"]:hover {
+[class*="st-key-mtab_"] button:hover {
     transform: translateY(-2px) !important;
     border-color: #2563A8 !important;
     box-shadow: 0 6px 14px rgba(23, 63, 115, 0.18) !important;
 }
-[data-testid="stMain"] button[data-baseweb="tab"][aria-selected="true"] {
+[class*="st-key-mtab_"] button[kind="primary"] {
     background: #173F73 !important;
     border-color: #173F73 !important;
 }
-[data-testid="stMain"] button[data-baseweb="tab"][aria-selected="true"] p {
+[class*="st-key-mtab_"] button[kind="primary"] p {
     color: #FFFFFF !important;
 }
-[data-testid="stMain"] div[data-baseweb="tab-highlight"],
-[data-testid="stMain"] div[data-baseweb="tab-border"] {
-    display: none !important;
-}
 @media (max-width: 900px) {
-    [data-testid="stMain"] button[data-baseweb="tab"] p {
+    [class*="st-key-mtab_"] button p {
         font-size: 13px !important;
         white-space: normal !important;
     }
@@ -103,21 +90,50 @@ def render():
         "and payment options offered by I WISH YOU WASH HERE."
     )
 
-    tab_services, tab_wash, tab_addons, tab_pay = st.tabs([
-        "Laundry Services", "Washing Preferences",
-        "Additional Services", "Payment Preferences"
-    ])
+    SECTIONS = [
+        ("services", "Laundry Services"),
+        ("wash", "Washing Preferences"),
+        ("addons", "Additional Services"),
+        ("pay", "Payment Preferences"),
+    ]
 
-    with tab_services:
+    if st.session_state.get("manage_section") not in [k for k, _ in SECTIONS]:
+        st.session_state["manage_section"] = "services"
+
+    def pick(section):
+        st.session_state["manage_section"] = section
+
+    columns = st.columns(4, gap="small")
+
+    for column, (key, label) in zip(columns, SECTIONS):
+
+        with column:
+            with st.container(key=f"mtab_{key}"):
+                st.button(
+                    label,
+                    key=f"mtab_btn_{key}",
+                    on_click=pick,
+                    args=(key,),
+                    use_container_width=True,
+                    type=(
+                        "primary"
+                        if st.session_state["manage_section"] == key
+                        else "secondary"
+                    )
+                )
+
+    section = st.session_state["manage_section"]
+
+    if section == "services":
         render_services()
 
-    with tab_wash:
+    elif section == "wash":
         render_options(store.DETERGENT)
 
-    with tab_addons:
+    elif section == "addons":
         render_options(store.ADDON)
 
-    with tab_pay:
+    else:
         render_options(store.PAYMENT)
 
 
@@ -230,7 +246,7 @@ def render_services():
                     f'{status_badge}</div></div>',
                     unsafe_allow_html=True
                 )
-                
+
                 with st.expander("Edit Service"):
 
                     with st.form(f"edit_service_{service_id}"):
