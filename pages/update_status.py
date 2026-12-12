@@ -636,8 +636,10 @@ section[data-testid="stSidebar"],
 [data-testid="stSidebar"] > div:first-child,
 [data-testid="stSidebarContent"],
 [data-testid="stSidebarUserContent"] {
-    background-color: #E5EFE0 !important;
-    background-image: none !important;
+    background-color: #A3B899 !important;
+    background-image: url("__HAMSTER_BG_URI__") !important;
+    background-repeat: repeat !important;
+    background-size: 150px 150px !important;
     border: none !important;
     border-right: none !important;
     box-shadow: none !important;
@@ -890,3 +892,4 @@ def render():
                     st.success(f"Order {ref_code} updated to '{new_status}'!")
                 else:
                     st.error(f"Could not update order status: {detail}")
+
