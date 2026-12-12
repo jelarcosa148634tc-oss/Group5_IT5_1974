@@ -1,23 +1,20 @@
 import sqlite3
+import json
 from pathlib import Path
 
 
-# Database file location
 APP_DIR = Path(__file__).parent
 DB_PATH = APP_DIR / "laundry.db"
 
 
-# Connect to database
 def connect():
     return sqlite3.connect(DB_PATH)
 
 
-# Create database tables
 def initialize_db():
 
     with connect() as conn:
 
-        # Services table
         conn.execute("""
             CREATE TABLE IF NOT EXISTS services (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,7 +25,6 @@ def initialize_db():
             )
         """)
 
-        # Orders table
         conn.execute("""
             CREATE TABLE IF NOT EXISTS orders (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,11 +38,44 @@ def initialize_db():
                 notes TEXT,
                 created_at TEXT NOT NULL,
                 status TEXT DEFAULT 'Online Order Submitted',
-                payment_status TEXT DEFAULT 'Unpaid'
+                payment_status TEXT DEFAULT 'Unpaid',
+                separate_whites_coloreds INTEGER DEFAULT 0,
+                detergent_preference TEXT DEFAULT 'Standard',
+                payment_preference TEXT DEFAULT 'Cash'
             )
         """)
 
-        # Default services
+        existing_columns = [
+            column[1]
+            for column in conn.execute(
+                "PRAGMA table_info(orders)"
+            ).fetchall()
+        ]
+
+        new_columns = {
+            "separate_whites_coloreds": "INTEGER DEFAULT 0",
+            "detergent_preference": "TEXT DEFAULT 'Standard'",
+            "payment_preference": "TEXT DEFAULT 'Cash'",
+            "customer_location": "TEXT",
+            "add_ons": "TEXT DEFAULT '[]'",
+            "add_ons_total": "REAL DEFAULT 0",
+            "payment_method": "TEXT",
+            "amount_received": "REAL DEFAULT 0",
+            "change_amount": "REAL DEFAULT 0",
+            "paid_at": "TEXT"
+        }
+
+        for column_name, column_type in new_columns.items():
+
+            if column_name not in existing_columns:
+
+                conn.execute(
+                    f"""
+                    ALTER TABLE orders
+                    ADD COLUMN {column_name} {column_type}
+                    """
+                )
+
         default_services = [
             ("Wash & Fold", "Wash, dry, and fold clothes.", 55.00),
             ("Wash & Dry", "Washing and drying service.", 45.00),
@@ -65,7 +94,6 @@ def initialize_db():
         conn.commit()
 
 
-# Get all available services
 def get_services():
 
     with connect() as conn:
@@ -78,7 +106,6 @@ def get_services():
         """).fetchall()
 
 
-# Add a new service
 def add_service(name, description, price):
 
     with connect() as conn:
@@ -91,9 +118,11 @@ def add_service(name, description, price):
 
         conn.commit()
 
-#Get servvice og add service
+
 def get_all_services():
+
     with connect() as conn:
+
         return conn.execute("""
             SELECT id, name, description, price_per_kg, active
             FROM services
@@ -102,7 +131,9 @@ def get_all_services():
 
 
 def update_service(service_id, name, description, price):
+
     with connect() as conn:
+
         conn.execute("""
             UPDATE services
             SET name = ?,
@@ -110,30 +141,51 @@ def update_service(service_id, name, description, price):
                 price_per_kg = ?
             WHERE id = ?
         """, (name, description, price, service_id))
+
         conn.commit()
 
 
 def deactivate_service(service_id):
+
     with connect() as conn:
+
         conn.execute("""
             UPDATE services
             SET active = 0
             WHERE id = ?
         """, (service_id,))
+
         conn.commit()
 
 
-# Submit a laundry order
 def create_order(
     customer_name,
     contact,
     service_id,
     service_name,
     estimated_kg,
-    notes
+    notes,
+    separate_whites_coloreds=False,
+    detergent_preference="Standard",
+    payment_preference="Cash",
+    customer_location="",
+    add_ons=None
 ):
 
+    
+
     from datetime import datetime
+
+    if add_ons is None:
+        add_ons = []
+
+    add_ons_total = sum(
+        float(item.get("price", 0)) *
+        int(item.get("quantity", 1))
+        for item in add_ons
+    )
+
+    add_ons_json = json.dumps(add_ons)
 
     with connect() as conn:
 
@@ -145,9 +197,15 @@ def create_order(
                 service_name,
                 estimated_kg,
                 notes,
-                created_at
+                created_at,
+                separate_whites_coloreds,
+                detergent_preference,
+                payment_preference,
+                customer_location,
+                add_ons,
+                add_ons_total
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             customer_name,
             contact,
@@ -155,15 +213,184 @@ def create_order(
             service_name,
             estimated_kg,
             notes,
-            datetime.now().strftime("%Y-%m-%d %I:%M %p")
+            datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+            int(separate_whites_coloreds),
+            detergent_preference,
+            payment_preference,
+            customer_location,
+            add_ons_json,
+            add_ons_total
         ))
 
         conn.commit()
 
         return cursor.lastrowid
 
+def update_order(
+    order_id,
+    customer_name,
+    contact,
+    service_id,
+    service_name,
+    estimated_kg,
+    notes,
+    separate_whites_coloreds=False,
+    detergent_preference="Standard",
+    payment_preference="Cash",
+    customer_location="",
+    add_ons=None
+):
 
-# Get all orders
+    if add_ons is None:
+        add_ons = []
+
+    add_ons_total = sum(
+        float(item.get("price", 0)) *
+        int(item.get("quantity", 1))
+        for item in add_ons
+    )
+
+    add_ons_json = json.dumps(add_ons)
+
+    with connect() as conn:
+
+        cursor = conn.execute("""
+            UPDATE orders
+            SET customer_name = ?,
+                contact = ?,
+                service_id = ?,
+                service_name = ?,
+                estimated_kg = ?,
+                notes = ?,
+                separate_whites_coloreds = ?,
+                detergent_preference = ?,
+                payment_preference = ?,
+                customer_location = ?,
+                add_ons = ?,
+                add_ons_total = ?
+            WHERE id = ?
+            AND status = 'Online Order Submitted'
+            AND payment_status != 'Paid'
+        """, (
+            customer_name,
+            contact,
+            service_id,
+            service_name,
+            estimated_kg,
+            notes,
+            int(separate_whites_coloreds),
+            detergent_preference,
+            payment_preference,
+            customer_location,
+            add_ons_json,
+            add_ons_total,
+            order_id
+        ))
+
+        conn.commit()
+
+        return cursor.rowcount > 0
+
+
+def cancel_order(order_id):
+
+    with connect() as conn:
+
+        cursor = conn.execute("""
+            UPDATE orders
+            SET status = 'Cancelled'
+            WHERE id = ?
+            AND status = 'Online Order Submitted'
+            AND payment_status != 'Paid'
+        """, (order_id,))
+
+        conn.commit()
+
+        return cursor.rowcount > 0
+
+def update_order(
+    order_id,
+    customer_name,
+    contact,
+    service_id,
+    service_name,
+    estimated_kg,
+    notes,
+    separate_whites_coloreds=False,
+    detergent_preference="Standard",
+    payment_preference="Cash",
+    customer_location="",
+    add_ons=None
+):
+
+    if add_ons is None:
+        add_ons = []
+
+    add_ons_total = sum(
+        float(item.get("price", 0)) *
+        int(item.get("quantity", 1))
+        for item in add_ons
+    )
+
+    add_ons_json = json.dumps(add_ons)
+
+    with connect() as conn:
+
+        cursor = conn.execute("""
+            UPDATE orders
+            SET customer_name = ?,
+                contact = ?,
+                service_id = ?,
+                service_name = ?,
+                estimated_kg = ?,
+                notes = ?,
+                separate_whites_coloreds = ?,
+                detergent_preference = ?,
+                payment_preference = ?,
+                customer_location = ?,
+                add_ons = ?,
+                add_ons_total = ?
+            WHERE id = ?
+            AND status = 'Online Order Submitted'
+            AND payment_status != 'Paid'
+        """, (
+            customer_name,
+            contact,
+            service_id,
+            service_name,
+            estimated_kg,
+            notes,
+            int(separate_whites_coloreds),
+            detergent_preference,
+            payment_preference,
+            customer_location,
+            add_ons_json,
+            add_ons_total,
+            order_id
+        ))
+
+        conn.commit()
+
+        return cursor.rowcount > 0
+
+
+def cancel_order(order_id):
+
+    with connect() as conn:
+
+        cursor = conn.execute("""
+            UPDATE orders
+            SET status = 'Cancelled'
+            WHERE id = ?
+            AND status = 'Online Order Submitted'
+            AND payment_status != 'Paid'
+        """, (order_id,))
+
+        conn.commit()
+
+        return cursor.rowcount > 0
+
+
 def get_orders():
 
     with connect() as conn:
@@ -175,7 +402,6 @@ def get_orders():
         """).fetchall()
 
 
-# Update order status
 def update_order_status(order_id, status):
 
     with connect() as conn:
@@ -189,7 +415,6 @@ def update_order_status(order_id, status):
         conn.commit()
 
 
-# Confirm actual laundry weight and price
 def receive_laundry(order_id, actual_kg, total_amount):
 
     with connect() as conn:
@@ -205,16 +430,47 @@ def receive_laundry(order_id, actual_kg, total_amount):
         conn.commit()
 
 
-# Record payment
-def record_payment(order_id):
+def record_payment(order_id, payment_method, amount_received):
+
+    from datetime import datetime
 
     with connect() as conn:
 
+        order = conn.execute("""
+            SELECT total_amount
+            FROM orders
+            WHERE id = ?
+            AND status = 'Laundry Received'
+            AND payment_status = 'Unpaid'
+        """, (order_id,)).fetchone()
+
+        if not order:
+            return False
+
+        total_amount = float(order[0] or 0)
+        amount_received = float(amount_received)
+
+        if amount_received < total_amount:
+            return False
+
+        change_amount = amount_received - total_amount
+
         conn.execute("""
             UPDATE orders
-            SET payment_status = 'Paid'
+            SET payment_status = 'Paid',
+                payment_method = ?,
+                amount_received = ?,
+                change_amount = ?,
+                paid_at = ?
             WHERE id = ?
-        """, (order_id,))
+        """, (
+            payment_method,
+            amount_received,
+            change_amount,
+            datetime.now().strftime("%Y-%m-%d %I:%M %p"),
+            order_id
+        ))
 
         conn.commit()
 
+        return True

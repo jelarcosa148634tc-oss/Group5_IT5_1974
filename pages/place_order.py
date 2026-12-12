@@ -1,109 +1,1001 @@
+import html
+
 import streamlit as st
 
-from database import get_services, create_order
+from database import get_all_services, create_order
+import options_store as store
+
+
+def load_new_laundry_css():
+    st.markdown(
+        """<style>
+/* The big blue card from styles.py becomes an invisible wrapper.
+   The key is kept so the button/input rules in styles.py still apply. */
+div.st-key-new_laundry_card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+/* ---------- Section cards ---------- */
+[class*="st-key-nl_section_"],
+.st-key-nl_summary {
+    background: #FFFFFF;
+    border: 1px solid #D5E5EE;
+    border-radius: 18px;
+    padding: 24px 26px;
+    box-shadow: 0 4px 14px rgba(16, 19, 47, 0.07);
+}
+.st-key-nl_summary {
+    border-top: 5px solid #168BD2;
+    padding: 20px 22px;
+}
+
+/* Keep the whole Order Summary column on screen while scrolling */
+[data-testid="stColumn"]:has(.st-key-nl_summary),
+[data-testid="column"]:has(.st-key-nl_summary) {
+    position: sticky;
+    top: 4.5rem;
+    align-self: flex-start;
+}
+
+/* ---------- Section header ---------- */
+.nl-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 6px;
+}
+.nl-step {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #1E6FB8, #3A8DDE);
+    color: #FFFFFF !important;
+    font-weight: 700;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.nl-title {
+    color: #10132F;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.nl-sub {
+    color: #4B5B70;
+    font-size: 14px;
+    margin-top: 2px;
+}
+.nl-group {
+    color: #10132F;
+    font-size: 15px;
+    font-weight: 700;
+    margin: 14px 0 8px 0;
+}
+.nl-note {
+    color: #34445B;
+    font-size: 14px;
+    margin: 10px 0 0 0;
+}
+
+/* ---------- Inputs ---------- */
+.st-key-new_laundry_card [data-testid="stWidgetLabel"] p {
+    font-weight: 600;
+    font-size: 15px !important;
+    color: #10132F;
+}
+.st-key-new_laundry_card [data-baseweb="input"],
+.st-key-new_laundry_card [data-baseweb="textarea"],
+.st-key-new_laundry_card [data-baseweb="select"] > div {
+    background-color: #F8FBFD !important;
+    border: 1.5px solid #BFD3E0 !important;
+    border-radius: 10px !important;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.st-key-new_laundry_card [data-baseweb="base-input"] {
+    background-color: transparent !important;
+}
+.st-key-new_laundry_card [data-baseweb="input"]:focus-within,
+.st-key-new_laundry_card [data-baseweb="textarea"]:focus-within,
+.st-key-new_laundry_card [data-baseweb="select"] > div:focus-within {
+    border-color: #168BD2 !important;
+    box-shadow: 0 0 0 3px rgba(22, 139, 210, 0.18);
+}
+.st-key-new_laundry_card [data-testid="stCheckbox"] {
+    padding: 6px 8px;
+    border-radius: 8px;
+    transition: background-color 0.2s ease;
+}
+.st-key-new_laundry_card [data-testid="stCheckbox"]:hover {
+    background-color: #EAF5FC;
+}
+
+/* ---------- Selectable cards (services, add-ons, payment) ---------- */
+.svc-card {
+    position: relative;
+    background: #FFFFFF;
+    border: 2px solid #DCE8EE;
+    border-radius: 14px;
+    padding: 16px 18px;
+    min-height: 124px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease,
+                border-color 0.2s ease, background-color 0.2s ease;
+}
+.svc-card.compact {
+    min-height: 88px;
+    padding: 14px 16px;
+}
+[class*="st-key-service_card_"]:hover .svc-card,
+[class*="st-key-addon_card_"]:hover .svc-card,
+[class*="st-key-pay_card_"]:hover .svc-card {
+    transform: translateY(-3px);
+    border-color: #168BD2;
+    box-shadow: 0 10px 20px rgba(22, 139, 210, 0.18);
+}
+.svc-card.selected {
+    background: #EEF8FD;
+    border-color: #168BD2;
+    box-shadow: 0 0 0 3px rgba(22, 139, 210, 0.15);
+}
+.svc-badge {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: #168BD2;
+    color: #FFFFFF !important;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 11px;
+    border-radius: 20px;
+}
+.svc-name {
+    color: #10132F;
+    font-size: 17px;
+    font-weight: 700;
+    padding-right: 84px;
+}
+.svc-card.compact .svc-name {
+    font-size: 15px;
+    line-height: 1.3;
+    padding-right: 64px;
+}
+.svc-desc {
+    color: #4B5B70;
+    font-size: 14px;
+    margin-top: 6px;
+}
+.svc-price {
+    color: #0F6FB0;
+    font-size: 17px;
+    font-weight: 700;
+    margin-top: 10px;
+}
+.svc-card.compact .svc-price {
+    font-size: 15px;
+    margin-top: 6px;
+}
+
+/* Services that were switched off by the admin: visible but blurred */
+.svc-wrap {
+    position: relative;
+}
+.svc-card.unavailable {
+    filter: blur(2.5px) grayscale(0.7);
+    opacity: 0.6;
+    user-select: none;
+    pointer-events: none;
+}
+[class*="st-key-service_card_"]:hover .svc-card.unavailable {
+    transform: none !important;
+    box-shadow: none !important;
+    border-color: #DCE8EE !important;
+}
+.svc-unavail {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    background: #10132F;
+    color: #FFFFFF !important;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 6px 18px;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+.nl-closed {
+    background: #FFF6DD;
+    border: 1px solid #F2DCA0;
+    border-radius: 14px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+}
+.nl-closed-title {
+    color: #7A4B07;
+    font-size: 19px;
+    font-weight: 700;
+}
+.nl-closed-text {
+    color: #5F3B06;
+    font-size: 15px;
+    margin-top: 4px;
+}
+
+/* Buttons under the cards */
+[class*="st-key-choose_service_"] button,
+[class*="st-key-addon_btn_"] button,
+[class*="st-key-pay_btn_"] button {
+    min-height: 44px;
+    border-radius: 10px !important;
+    font-weight: 600;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+[class*="st-key-choose_service_"] button:hover,
+[class*="st-key-addon_btn_"] button:hover,
+[class*="st-key-pay_btn_"] button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(16, 19, 47, 0.15);
+}
+[class*="st-key-choose_service_"] button[kind="primary"],
+[class*="st-key-addon_btn_"] button[kind="primary"],
+[class*="st-key-pay_btn_"] button[kind="primary"] {
+    background-color: #168BD2 !important;
+    border: 1px solid #168BD2 !important;
+}
+[class*="st-key-choose_service_"] button[kind="primary"] p,
+[class*="st-key-addon_btn_"] button[kind="primary"] p,
+[class*="st-key-pay_btn_"] button[kind="primary"] p {
+    color: #FFFFFF !important;
+}
+[class*="st-key-choose_service_"] button[kind="secondary"],
+[class*="st-key-addon_btn_"] button[kind="secondary"],
+[class*="st-key-pay_btn_"] button[kind="secondary"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #168BD2 !important;
+}
+[class*="st-key-choose_service_"] button[kind="secondary"] p,
+[class*="st-key-addon_btn_"] button[kind="secondary"] p,
+[class*="st-key-pay_btn_"] button[kind="secondary"] p {
+    color: #10132F !important;
+}
+[class*="st-key-addon_btn_"] button[kind="secondary"]:hover,
+[class*="st-key-pay_btn_"] button[kind="secondary"]:hover {
+    background-color: #BFEAF5 !important;
+}
+
+/* ---------- Order summary ---------- */
+.nl-receipt {
+    max-height: 190px;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+.nl-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px dashed #D5E3EC;
+    font-size: 14px;
+    color: #10132F;
+}
+.nl-row div:last-child {
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+}
+.nl-row.muted {
+    color: #4B5B70;
+}
+.nl-row.muted div:last-child {
+    font-weight: 500;
+}
+.nl-label {
+    color: #4B5B70;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin: 10px 0 0 0;
+}
+.st-key-confirm_laundry_order button {
+    min-height: 52px;
+    font-size: 17px !important;
+    font-weight: 700;
+    border-radius: 12px !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.st-key-confirm_laundry_order button p {
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+}
+.st-key-confirm_laundry_order button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(35, 139, 87, 0.35);
+}
+.st-key-confirm_laundry_order button:active {
+    transform: translateY(0) scale(0.99);
+}
+
+@media (max-width: 800px) {
+    [data-testid="stColumn"]:has(.st-key-nl_summary),
+    [data-testid="column"]:has(.st-key-nl_summary) {
+        position: static;
+    }
+}
+</style>""",
+        unsafe_allow_html=True,
+    )
+
+
+def section_header(step, title, subtitle=""):
+    sub = f'<div class="nl-sub">{subtitle}</div>' if subtitle else ""
+    st.markdown(
+        f'<div class="nl-head"><div class="nl-step">{step}</div>'
+        f'<div><div class="nl-title">{title}</div>{sub}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def start_new_order():
+    """Button callback: wipe the form so the customer can place another order."""
+
+    for key in list(st.session_state.keys()):
+        if str(key).startswith(("new_laundry_", "addon_state_")):
+            del st.session_state[key]
+
+    for key in (
+        "selected_laundry_service",
+        "payment_preference_choice",
+        "submitted_order_id",
+    ):
+        st.session_state.pop(key, None)
+
+
+def render_order_submitted(order_id):
+    """Shown after an order is created. The form is hidden, so the order
+    cannot be submitted a second time by clicking again."""
+
+    with st.container(key="nl_section_done"):
+
+        st.success("Your laundry order has been submitted!")
+
+        st.markdown(
+            f"""
+            <div style="
+                background-color: #FFFFFF;
+                border: 1px solid #BFEAF5;
+                border-radius: 12px;
+                padding: 20px;
+                text-align: center;
+            ">
+                <div style="color: #64748B;">
+                    Your Order Reference
+                </div>
+                <div style="
+                    color: #168BD2;
+                    font-size: 30px;
+                    font-weight: 700;
+                    margin: 8px 0;
+                ">
+                    IWYWH-{int(order_id):04d}
+                </div>
+                <div style="color: #64748B; font-size: 15px;">
+                    Present this reference to our staff.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        st.info(
+            "Your payment is still unpaid. Staff will confirm the final "
+            "price after weighing your laundry."
+        )
+
+        st.button(
+            "Place Another Order",
+            key="new_laundry_place_another",
+            on_click=start_new_order,
+            type="primary",
+            use_container_width=True
+        )
+
+
+def toggle_state(state_key):
+    st.session_state[state_key] = not st.session_state.get(state_key, False)
+
+
+def set_choice(state_key, value):
+    st.session_state[state_key] = value
+
+
+def option_card_html(name, note, selected=False, available=True,
+                     selected_text="Selected", compact=True):
+    """HTML for a small option card. Unavailable ones are blurred."""
+
+    size = " compact" if compact else ""
+    note_html = f'<div class="svc-desc">{html.escape(note)}</div>' if note else ""
+
+    if not available:
+        return (
+            '<div class="svc-wrap">'
+            f'<div class="svc-card{size} unavailable">'
+            f'<div class="svc-name">{html.escape(name)}</div>{note_html}'
+            '</div><div class="svc-unavail">Unavailable</div></div>'
+        )
+
+    badge = (f'<div class="svc-badge">{selected_text}</div>'
+             if selected else "")
+    selected_class = " selected" if selected else ""
+
+    return (
+        f'<div class="svc-card{size}{selected_class}">{badge}'
+        f'<div class="svc-name">{html.escape(name)}</div>{note_html}</div>'
+    )
+
+
+def render_addon_card(code, name, price_text, available=True):
+    """A selectable add-on card. Returns True when the add-on is selected."""
+
+    state_key = f"addon_state_{code}"
+    is_on = bool(available and st.session_state.get(state_key, False))
+
+    with st.container(key=f"addon_card_{code}"):
+
+        st.markdown(
+            option_card_html(name, price_text, is_on, available, "Added"),
+            unsafe_allow_html=True
+        )
+
+        if not available:
+            st.button("Unavailable", key=f"addon_btn_{code}",
+                      use_container_width=True, disabled=True)
+        else:
+            st.button(
+                "Added" if is_on else "Add",
+                key=f"addon_btn_{code}",
+                on_click=toggle_state,
+                args=(state_key,),
+                use_container_width=True,
+                type="primary" if is_on else "secondary"
+            )
+
+    return is_on
+
+
+def render_choice_cards(options, state_key, key_prefix):
+    """Single-choice cards (washing preference / payment). Inactive options
+    are shown blurred and cannot be picked. Returns the chosen name."""
+
+    active_names = [o["name"] for o in options if o["active"]]
+
+    if st.session_state.get(state_key) not in active_names:
+        st.session_state[state_key] = active_names[0] if active_names else ""
+
+    chosen = st.session_state[state_key]
+    columns = st.columns(3)
+
+    for index, opt in enumerate(options):
+
+        is_chosen = opt["active"] and opt["name"] == chosen
+
+        with columns[index % 3]:
+
+            with st.container(key=f"pay_card_{key_prefix}{opt['id']}"):
+
+                st.markdown(
+                    option_card_html(opt["name"], opt["description"],
+                                     is_chosen, opt["active"]),
+                    unsafe_allow_html=True
+                )
+
+                if not opt["active"]:
+                    st.button("Unavailable",
+                              key=f"pay_btn_{key_prefix}{opt['id']}",
+                              use_container_width=True, disabled=True)
+                else:
+                    st.button(
+                        "Selected" if is_chosen else "Choose",
+                        key=f"pay_btn_{key_prefix}{opt['id']}",
+                        on_click=set_choice,
+                        args=(state_key, opt["name"]),
+                        use_container_width=True,
+                        type="primary" if is_chosen else "secondary"
+                    )
+
+    return st.session_state[state_key]
+
+
+def service_card_html(service, is_selected=False, available=True):
+
+    name = html.escape(str(service[1]))
+    description = html.escape(str(service[2] or "Laundry service"))
+    price = float(service[3])
+
+    if not available:
+        return (
+            '<div class="svc-wrap">'
+            '<div class="svc-card unavailable">'
+            f'<div class="svc-name">{name}</div>'
+            f'<div class="svc-desc">{description}</div>'
+            f'<div class="svc-price">₱{price:,.2f} / kg</div>'
+            '</div>'
+            '<div class="svc-unavail">Unavailable</div>'
+            '</div>'
+        )
+
+    badge = '<div class="svc-badge">Selected</div>' if is_selected else ""
+    selected_class = " selected" if is_selected else ""
+
+    return (
+        f'<div class="svc-card{selected_class}">'
+        f'{badge}'
+        f'<div class="svc-name">{name}</div>'
+        f'<div class="svc-desc">{description}</div>'
+        f'<div class="svc-price">₱{price:,.2f} / kg</div>'
+        f'</div>'
+    )
+
+
+def render_ordering_closed(all_services):
+    """Every service is switched off: no new orders can be placed."""
+
+    with st.container(key="nl_section_closed"):
+
+        st.markdown(
+            '<div class="nl-closed">'
+            '<div class="nl-closed-title">'
+            'Online ordering is currently closed</div>'
+            '<div class="nl-closed-text">All of our laundry services are '
+            'unavailable right now. Please check back later.</div>'
+            '</div>',
+            unsafe_allow_html=True
+        )
+
+        columns = st.columns(2)
+
+        for index, service in enumerate(all_services):
+
+            with columns[index % 2]:
+                st.markdown(
+                    service_card_html(service, available=False),
+                    unsafe_allow_html=True
+                )
 
 
 def render():
 
-    st.title("🧺 Place a Laundry Order")
+    load_new_laundry_css()
 
-    st.write(
-        "Submit your laundry details below. "
-        "Bring your laundry to our shop after "
-        "submitting your order."
-    )
+    st.title("New Laundry Order")
 
-    st.info(
-        "The final weight and price will be "
-        "confirmed by our staff when you bring "
-        "your laundry to the shop."
-    )
-
-    services = get_services()
-
-    if not services:
-        st.warning("No available services.")
+    if st.session_state.get("submitted_order_id") is not None:
+        render_order_submitted(st.session_state["submitted_order_id"])
         return
 
-    # ORDER FORM
-    with st.form("laundry_order_form"):
+    all_services = get_all_services()
 
-        st.subheader("Customer Information")
+    if not all_services:
+        st.warning("No available laundry services at the moment.")
+        return
 
-        customer_name = st.text_input(
-            "Full Name *"
-        )
+    services = [service for service in all_services if service[4]]
 
-        contact = st.text_input(
-            "Contact Number or Email"
-        )
+    if not services:
+        render_ordering_closed(all_services)
+        return
 
-        st.subheader("Laundry Details")
+    service_ids = [service[0] for service in services]
 
-        service = st.selectbox(
-            "Select Service *",
-            services,
-            format_func=lambda s: (
-                f"{s[1]} - ₱{s[3]:.2f}/kg"
-            )
-        )
+    if st.session_state.get("selected_laundry_service") not in service_ids:
+        st.session_state.selected_laundry_service = services[0][0]
 
-        estimated_weight = st.number_input(
-            "Estimated Weight (kg)",
-            min_value=0.5,
-            max_value=100.0,
-            value=3.0,
-            step=0.5
-        )
+    if "payment_preference_choice" not in st.session_state:
+        st.session_state["payment_preference_choice"] = ""
 
-        notes = st.text_area(
-            "Special Instructions",
-            placeholder=(
-                "Example: Separate white clothes "
-                "or special fabric instructions."
-            )
-        )
+    selected_addons = []
 
-        submitted = st.form_submit_button(
-            "Submit Laundry Order",
-            use_container_width=True,
-            type="primary"
-        )
+    with st.container(key="new_laundry_card"):
 
-    # PROCESS ORDER
-    if submitted:
+        form_col, summary_col = st.columns([1.9, 1.1], gap="large")
 
-        if not customer_name.strip():
+        with form_col:
 
-            st.error(
-                "Please enter your full name."
-            )
+            with st.container(key="nl_section_1"):
 
-        else:
+                section_header(
+                    1, "Customer Information",
+                    "Tell us who the laundry belongs to."
+                )
 
-            order_id = create_order(
-                customer_name=customer_name.strip(),
-                contact=contact.strip(),
-                service_id=service[0],
-                service_name=service[1],
-                estimated_kg=estimated_weight,
-                notes=notes.strip()
-            )
+                name_col1, name_col2 = st.columns(2)
 
-            st.success(
-                "Your laundry order has been submitted!"
-            )
+                with name_col1:
+                    first_name = st.text_input(
+                        "First Name *",
+                        placeholder="Enter first name",
+                        key="new_laundry_first_name"
+                    )
 
-            st.markdown(
-                f"""
-                ### Your Order Reference
+                with name_col2:
+                    last_name = st.text_input(
+                        "Last Name *",
+                        placeholder="Enter last name",
+                        key="new_laundry_last_name"
+                    )
 
-                **FF-{order_id:04d}**
+                customer_name = f"{last_name.strip()}, {first_name.strip()}"
 
-                Please bring your laundry to our shop
-                and present this reference number
-                to our staff.
-                """
-            )
+                contact = st.text_input(
+                    "Contact Number *",
+                    placeholder="Enter your mobile number",
+                    key="new_laundry_contact"
+                )
 
-            st.balloons()
+                customer_location = st.text_input(
+                    "Customer Location *",
+                    placeholder="House No., Street, Barangay, Municipality",
+                    key="new_laundry_location"
+                )
+
+            with st.container(key="nl_section_2"):
+
+                section_header(
+                    2, "Select Laundry Service",
+                    "Prices are charged per kilogram."
+                )
+
+                service_columns = st.columns(2)
+
+                for index, service in enumerate(all_services):
+
+                    service_id = service[0]
+                    is_available = bool(service[4])
+
+                    is_selected = (
+                        is_available
+                        and st.session_state.selected_laundry_service
+                        == service_id
+                    )
+
+                    with service_columns[index % 2]:
+
+                        with st.container(key=f"service_card_{service_id}"):
+
+                            st.markdown(
+                                service_card_html(
+                                    service, is_selected, is_available
+                                ),
+                                unsafe_allow_html=True
+                            )
+
+                            if not is_available:
+
+                                st.button(
+                                    "Unavailable",
+                                    key=f"choose_service_{service_id}",
+                                    use_container_width=True,
+                                    disabled=True
+                                )
+
+                            elif st.button(
+                                "Selected" if is_selected else "Choose Service",
+                                key=f"choose_service_{service_id}",
+                                use_container_width=True,
+                                type="primary" if is_selected else "secondary"
+                            ):
+                                st.session_state.selected_laundry_service = (
+                                    service_id
+                                )
+                                st.rerun()
+
+                selected_service = next(
+                    service for service in services
+                    if service[0] == st.session_state.selected_laundry_service
+                )
+
+            with st.container(key="nl_section_3"):
+
+                section_header(
+                    3, "Laundry Details",
+                    "How much laundry, and anything we should know?"
+                )
+
+                estimated_weight = st.number_input(
+                    "Estimated Laundry Weight (kg)",
+                    min_value=0.5,
+                    max_value=100.0,
+                    value=3.0,
+                    step=0.5,
+                    key="new_laundry_weight"
+                )
+
+                separate_whites_coloreds = st.checkbox(
+                    "Separate white and colored clothes",
+                    key="new_laundry_separate"
+                )
+
+                notes = st.text_area(
+                    "Special Care Notes",
+                    placeholder="Enter special instructions...",
+                    height=85,
+                    key="new_laundry_notes"
+                )
+
+            with st.container(key="nl_section_4"):
+
+                section_header(4, "Washing Preferences",
+                               "Choose your detergent preference.")
+
+                detergent_preference = render_choice_cards(
+                    store.get_options(store.DETERGENT),
+                    "new_laundry_detergent", "det"
+                ) or "Standard"
+
+            with st.container(key="nl_section_5"):
+
+                section_header(
+                    5, "Additional Services",
+                    "Select the additional services you want."
+                )
+
+                addon_options = store.get_options(store.ADDON)
+
+                groups = []
+                for opt in addon_options:
+                    if opt["group"] not in groups:
+                        groups.append(opt["group"])
+
+                for group in groups:
+
+                    if group:
+                        st.markdown(
+                            f'<div class="nl-group">'
+                            f'{html.escape(group)}</div>',
+                            unsafe_allow_html=True
+                        )
+
+                    group_options = [o for o in addon_options
+                                     if o["group"] == group]
+                    columns = st.columns(3)
+                    hanger_on = False
+
+                    for index, opt in enumerate(group_options):
+
+                        is_hanger = opt["code"] == "hanger"
+                        price_text = (
+                            f"From +₱{opt['price']:,.0f}" if is_hanger
+                            else f"+₱{opt['price']:,.2f}".replace(".00", "")
+                        )
+
+                        with columns[index % 3]:
+                            is_on = render_addon_card(
+                                opt["id"], opt["name"], price_text,
+                                opt["active"]
+                            )
+
+                        if is_on and is_hanger:
+                            hanger_on = True
+                        elif is_on:
+                            selected_addons.append({
+                                "name": opt["name"],
+                                "price": float(opt["price"]),
+                                "quantity": 1
+                            })
+
+                    if hanger_on:
+
+                        hanger_col1, hanger_col2 = st.columns(2)
+
+                        with hanger_col1:
+                            hanger_option = st.radio(
+                                "Hanger Service Option",
+                                ["Per Piece (+₱5 each)", "Per Load (+₱30)"],
+                                key="new_laundry_hanger_option"
+                            )
+
+                        if hanger_option == "Per Piece (+₱5 each)":
+
+                            with hanger_col2:
+                                hanger_quantity = st.number_input(
+                                    "Number of Clothes",
+                                    min_value=1,
+                                    max_value=100,
+                                    value=1,
+                                    step=1,
+                                    key="new_laundry_hanger_qty"
+                                )
+
+                            selected_addons.append({
+                                "name": "Hanger Service",
+                                "price": 5.00,
+                                "quantity": int(hanger_quantity)
+                            })
+
+                        else:
+
+                            selected_addons.append({
+                                "name": "Hanger Service",
+                                "price": 30.00,
+                                "quantity": 1
+                            })
+
+            with st.container(key="nl_section_6"):
+
+                section_header(
+                    6, "Payment Preference",
+                    "Choose how you plan to pay at the shop."
+                )
+
+                render_choice_cards(
+                    store.get_options(store.PAYMENT),
+                    "payment_preference_choice", "pm"
+                )
+
+                payment_preference = (
+                    st.session_state["payment_preference_choice"] or "Cash"
+                )
+
+                st.markdown(
+                    '<p class="nl-note">Payment will be completed at the '
+                    'shop after staff confirms the actual laundry weight '
+                    'and final price.</p>',
+                    unsafe_allow_html=True
+                )
+
+        with summary_col:
+
+            with st.container(key="nl_summary"):
+
+                section_header(7, "Order Summary")
+
+                service_price = float(selected_service[3])
+                service_total = estimated_weight * service_price
+
+                add_ons_total = sum(
+                    item["price"] * item["quantity"]
+                    for item in selected_addons
+                )
+
+                estimated_total = service_total + add_ons_total
+
+                st.html(
+                    f"""
+                    <div style="
+                        background-color: #10132F;
+                        background-image: linear-gradient(135deg, #10132F, #1B2A5E);
+                        border-radius: 14px;
+                        padding: 18px 20px;
+                        margin: 6px 0 12px 0;
+                        color: #FFFFFF;
+                    ">
+                        <div style="
+                            color: #FFFFFF;
+                            font-size: 14px;
+                        ">
+                            Estimated Total
+                        </div>
+
+                        <div style="
+                            color: #FFFFFF;
+                            font-size: 34px;
+                            font-weight: 700;
+                            margin: 4px 0;
+                        ">
+                            ₱{estimated_total:,.2f}
+                        </div>
+
+                        <div style="
+                            color: #FFFFFF;
+                            font-size: 13px;
+                        ">
+                            Final amount will be confirmed by staff.
+                        </div>
+                    </div>
+                    """
+                )
+
+                receipt = (
+                    '<div class="nl-receipt">'
+                    '<div class="nl-row"><div>Service</div>'
+                    f'<div>{html.escape(str(selected_service[1]))}</div></div>'
+                    '<div class="nl-row"><div>Estimated Weight</div>'
+                    f'<div>{estimated_weight:.1f} kg</div></div>'
+                    '<div class="nl-row"><div>Service Amount</div>'
+                    f'<div>₱{service_total:,.2f}</div></div>'
+                    '<div class="nl-label">Selected Add-ons</div>'
+                )
+
+                if selected_addons:
+
+                    for item in selected_addons:
+
+                        item_total = item["price"] * item["quantity"]
+                        item_name = html.escape(str(item["name"]))
+
+                        if item["quantity"] > 1:
+                            item_name += f" × {item['quantity']}"
+
+                        receipt += (
+                            f'<div class="nl-row"><div>{item_name}</div>'
+                            f'<div>₱{item_total:,.2f}</div></div>'
+                        )
+
+                else:
+                    receipt += (
+                        '<div class="nl-row muted">'
+                        '<div>No add-ons selected.</div><div></div></div>'
+                    )
+
+                receipt += (
+                    '<div class="nl-row"><div>Add-ons Total</div>'
+                    f'<div>₱{add_ons_total:,.2f}</div></div>'
+                    '<div class="nl-row"><div>Payment</div>'
+                    f'<div>{html.escape(payment_preference)}</div></div>'
+                    '</div>'
+                )
+
+                st.markdown(receipt, unsafe_allow_html=True)
+
+                st.info(
+                    "After submitting your online order, bring your laundry "
+                    "to the shop and present your order reference."
+                )
+
+                submitted = st.button(
+                    "Confirm Laundry Order",
+                    type="primary",
+                    use_container_width=True,
+                    key="confirm_laundry_order"
+                )
+
+                if submitted:
+
+                    if not first_name.strip():
+                        st.error("Please enter your first name.")
+
+                    elif not last_name.strip():
+                        st.error("Please enter your last name.")
+
+                    elif not contact.strip():
+                        st.error("Please enter your contact number.")
+
+                    elif not customer_location.strip():
+                        st.error("Please enter your location.")
+
+                    else:
+
+                        new_order_id = None
+
+                        try:
+
+                            new_order_id = create_order(
+                                customer_name=customer_name.strip(),
+                                contact=contact.strip(),
+                                service_id=selected_service[0],
+                                service_name=selected_service[1],
+                                estimated_kg=estimated_weight,
+                                notes=notes.strip(),
+                                separate_whites_coloreds=separate_whites_coloreds,
+                                detergent_preference=detergent_preference,
+                                payment_preference=payment_preference,
+                                customer_location=customer_location.strip(),
+                                add_ons=selected_addons
+                            )
+
+                            st.session_state["submitted_order_id"] = (
+                                new_order_id
+                            )
+
+                        except Exception as error:
+                            st.error(f"Unable to submit your order: {error}")
+
+                        if new_order_id is not None:
+                            st.rerun()

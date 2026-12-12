@@ -1,3 +1,4 @@
+
 import streamlit as st
 
 
@@ -7,149 +8,351 @@ def load_styles():
         <style>
 
         @import url(
-            'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap'
+            'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap'
         );
 
-        /* GENERAL */
 
         html, body, [class*="css"] {
             font-family: 'DM Sans', sans-serif;
         }
 
-        .stApp {
-            background-color: #E6F1FA !important;
+        .st-key-order_card_0,
+        [class*="st-key-order_card_"] {
+            background-color: #74c476 !important;
+            border: 1px solid #5DAE60 !important;
+            border-radius: 16px !important;
+        }
+
+        [class*="st-key-order_card_"] [data-testid="stVerticalBlock"] {
+            background-color: transparent !important;
+        }
+
+        [class*="st-key-order_card_"] h1,
+        [class*="st-key-order_card_"] h2,
+        [class*="st-key-order_card_"] h3,
+        [class*="st-key-order_card_"] p,
+        [class*="st-key-order_card_"] label,
+        [class*="st-key-order_card_"] span {
+            color: #10132F;
+        }
+
+        [data-testid="stAppViewContainer"],
+        [data-testid="stMain"],
+        .main {
+            background-color: #BFEAF5 !important;
+        }
+
+        .main .block-container {
+            padding: 28px 35px 40px 35px;
+            max-width: 100%;
         }
 
         h1, h2, h3 {
-            font-family: 'Manrope', sans-serif;
-            color: #092342 !important;
-            letter-spacing: -0.02em;
+            color: #10132F;
+            font-family: 'DM Sans', sans-serif;
+            font-weight: 600;
         }
 
-        /* HIDE AUTOMATIC STREAMLIT NAVIGATION */
+
+        [data-testid="stSidebar"] {
+            background-color: #10132F;
+            min-width: 260px;
+            max-width: 260px;
+        }
+
+        [data-testid="stSidebar"] * {
+            color: #FFFFFF;
+        }
+
+        [data-testid="stSidebar"] h1,
+        [data-testid="stSidebar"] h2 {
+            color: #FFFFFF;
+        }
 
         [data-testid="stSidebarNav"] {
             display: none;
         }
 
-        /* SIDEBAR */
-
-        [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #D5E6F5 0%, #EBF3FA 100%) !important;
-            border-right: 1px solid #BDD6EC;
-        }
-
-        [data-testid="stSidebar"] * {
-            color: #0F294A;
-        }
-
-        /* SIDEBAR NAVIGATION */
-
         [data-testid="stSidebar"] div[role="radiogroup"] {
-            gap: 8px;
+            gap: 12px;
         }
 
         [data-testid="stSidebar"] div[role="radiogroup"] label {
-            background-color: rgba(255, 255, 255, 0.45);
-            padding: 10px 14px;
-            border-radius: 12px;
-            border: 1px solid transparent;
-            transition: 0.2s ease;
+            padding: 12px;
+            border-radius: 9px;
+            background: transparent;
         }
 
         [data-testid="stSidebar"] div[role="radiogroup"] label:hover {
-            background-color: #FFFFFF;
-            border-color: #7DD3FC;
+            background-color: #20294F;
         }
 
         [data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
-            background: linear-gradient(90deg, #BCEAF3 0%, #DFF6FA 100%) !important;
-            border: 1.5px solid #22B8CF !important;
-            box-shadow: 0 4px 12px rgba(0, 150, 199, 0.16);
-            color: #092342 !important;
-            font-weight: 700;
+            background-color: #BFEAF5;
+            color: #10132F;
+            font-weight: 600;
         }
 
-        /* HERO SECTION */
-
-        .hero {
-            background: linear-gradient(135deg, #092342 0%, #113866 65%, #1D5BA3 100%);
-            padding: 36px 42px;
-            border-radius: 18px;
-            color: white;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            box-shadow: 0 12px 28px rgba(9, 35, 66, 0.18);
+        [data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) * {
+            color: #10132F;
         }
 
-        .hero h1 {
-            color: #FFFFFF !important;
-            font-size: 2.2rem;
-            margin-bottom: 6px;
+        .st-key-new_laundry_card {
+        background-color: #6baed6 !important;
+        border: 1px solid #5799C2 !important;
+        border-radius: 16px !important;
+        padding: 25px !important;
         }
 
-        .hero p {
-            color: #D0E2F5;
-            margin: 0;
+        .st-key-new_laundry_card h1,
+        .st-key-new_laundry_card h2,
+        .st-key-new_laundry_card h3,
+        .st-key-new_laundry_card p,
+        .st-key-new_laundry_card label,
+        .st-key-new_laundry_card span {
+            color: #10132F;
         }
 
-        /* METRIC CARDS */
+        .st-key-new_laundry_card hr {
+        border-color: #FFFFFF !important;
+        opacity: 1 !important;
+        }
+
+        .st-key-new_laundry_card input,
+        .st-key-new_laundry_card textarea,
+        .st-key-new_laundry_card [data-baseweb="select"] {
+            background-color: #FFFFFF;
+            border-radius: 7px;
+        }
+
+        .dashboard-panel {
+            background-color: #BFEAF5;
+            border-radius: 24px;
+            padding: 32px;
+            min-height: 330px;
+            color: #10132F;
+        }
+
+        .dashboard-panel h2 {
+            color: #10132F;
+            margin-bottom: 10px;
+        }
+
+        .dashboard-panel p {
+            color: #34445B;
+        }
 
         div[data-testid="stMetric"] {
             background-color: #FFFFFF;
-            border: 1.5px solid #BDD6EC;
-            border-top: 4px solid #168BD2;
-            padding: 20px;
-            border-radius: 16px;
-            box-shadow: 0 6px 16px rgba(15, 40, 70, 0.06);
+            border: 1px solid #E0EAF0;
+            padding: 18px;
+            border-radius: 14px;
         }
-
-        div[data-testid="stMetricLabel"] {
-            color: #475569;
-            font-weight: 600;
-        }
-
-        div[data-testid="stMetricValue"] {
-            color: #092342;
-        }
-
-        /* CONTENT CARDS */
-
-        div[data-testid="stVerticalBlockBorderWrapper"] {
-            background-color: #FFFFFF;
-            border-radius: 16px;
-            border: 1px solid #BDD6EC;
-            box-shadow: 0 4px 14px rgba(15, 40, 70, 0.05);
-        }
-
-        /* BUTTONS */
-
-        div.stButton > button {
-            background-color: #168BD2;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            padding: 10px 18px;
-            font-weight: 600;
-        }
-
-        div.stButton > button:hover {
-            background-color: #106EAB;
-            color: white;
-        }
-
-        /* INPUTS */
-
-        input, textarea {
-            border-radius: 9px !important;
-        }
-
-        /* DIVIDERS */
 
         hr {
-            border-color: #DCE7F2;
+            border-color: #D4E6ED;
         }
+
+        .st-key-new_laundry_card {
+            font-size: 16px !important;
+        }
+
+        .st-key-new_laundry_card h2 {
+            font-size: 23px !important;
+        }
+
+        .st-key-new_laundry_card h3 {
+            font-size: 20px !important;
+        }
+
+        .st-key-new_laundry_card p,
+        .st-key-new_laundry_card label,
+        .st-key-new_laundry_card input,
+        .st-key-new_laundry_card textarea {
+            font-size: 16px !important;
+        }
+
+        .st-key-new_laundry_card [data-testid="stCaptionContainer"] {
+            font-size: 15px !important;
+        }
+
+        .st-key-new_laundry_card button {
+            font-size: 16px !important;
+        }
+
+        .st-key-new_laundry_card,
+        .st-key-new_laundry_card p,
+        .st-key-new_laundry_card label,
+        .st-key-new_laundry_card span,
+        .st-key-new_laundry_card h1,
+        .st-key-new_laundry_card h2,
+        .st-key-new_laundry_card h3 {
+            color: #10132F;
+        }
+
+        .st-key-new_laundry_card div[style*="background-color: #10132F"] {
+            color: #FFFFFF !important;
+        }
+
+        .st-key-new_laundry_card div[style*="background-color: #10132F"] div {
+            color: #FFFFFF !important;
+        }
+
+        .st-key-new_laundry_card input,
+        .st-key-new_laundry_card textarea {
+            color: #10132F !important;
+        }
+
+        .st-key-new_laundry_card input::placeholder,
+        .st-key-new_laundry_card textarea::placeholder {
+            color: #64748B !important;
+            opacity: 1 !important;
+        }
+
+        .st-key-new_laundry_card .estimated-total-box {
+            background-color: #10132F !important;
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .st-key-new_laundry_card .estimated-total-title {
+            color: #FFFFFF !important;
+            font-size: 16px !important;
+        }
+
+        .st-key-new_laundry_card .estimated-total-amount {
+            color: #FFFFFF !important;
+            font-size: 32px !important;
+            font-weight: 700 !important;
+            margin: 5px 0;
+        }
+
+        .st-key-new_laundry_card .estimated-total-note {
+            color: #FFFFFF !important;
+            font-size: 14px !important;
+        }
+
+        .st-key-new_laundry_card [class*="st-key-choose_service_"] button[kind="primary"] {
+            background-color: #168BD2 !important;
+            color: #FFFFFF !important;
+            border: 1px solid #168BD2 !important;
+        }
+
+        .st-key-new_laundry_card [class*="st-key-choose_service_"] button[kind="primary"]:hover {
+            background-color: #10132F !important;
+            color: #FFFFFF !important;
+        }
+
+        .st-key-new_laundry_card [class*="st-key-choose_service_"] button[kind="secondary"] {
+            background-color: #FFFFFF !important;
+            color: #10132F !important;
+            border: 1px solid #168BD2 !important;
+        }
+
+        .st-key-new_laundry_card [class*="st-key-choose_service_"] button[kind="secondary"]:hover {
+            background-color: #BFEAF5 !important;
+            color: #10132F !important;
+        }
+
+        .st-key-new_laundry_card .st-key-confirm_laundry_order button {
+            background-color: #238B57 !important;
+            color: #FFFFFF !important;
+            border: 1px solid #238B57 !important;
+        }
+
+        .st-key-new_laundry_card .st-key-confirm_laundry_order button:hover {
+            background-color: #176B43 !important;
+            color: #FFFFFF !important;
+            border-color: #176B43 !important;
+        }
+
+        [class*="st-key-edit_icon_"] button {
+            background-color: #F4C542 !important;
+            color: #10132F !important;
+            border: none !important;
+            border-radius: 8px !important;
+            width: 38px !important;
+            height: 38px !important;
+            min-height: 38px !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+        }
+
+        [class*="st-key-edit_icon_"] button:hover,
+        [class*="st-key-edit_icon_"] button:focus,
+        [class*="st-key-edit_icon_"] button:active {
+            background-color: #F4C542 !important;
+            color: #10132F !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        [class*="st-key-delete_icon_"] button {
+            background-color: #E74C3C !important;
+            color: white !important;
+            border: none !important;
+            border-radius: 8px !important;
+            width: 38px !important;
+            height: 38px !important;
+            min-height: 38px !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+        }
+
+        [class*="st-key-delete_icon_"] button:hover,
+        [class*="st-key-delete_icon_"] button:focus,
+        [class*="st-key-delete_icon_"] button:active {
+            background-color: #E74C3C !important;
+            color: white !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        [class*="st-key-order_card_"] [data-testid="stHorizontalBlock"]:has([class*="st-key-edit_icon_"]) {
+            justify-content: flex-end !important;
+            gap: 2px !important;
+        }
+
+        [class*="st-key-edit_icon_"],
+        [class*="st-key-delete_icon_"] {
+            width: 38px !important;
+            flex: 0 0 38px !important;
+        }
+
+        [class*="st-key-save_edit_"] button {
+            background: #74c476 !important;
+            background-color: #74c476 !important;
+            color: #10132F !important;
+            border: 1px solid #5DAE60 !important;
+            border-radius: 8px !important;
+            font-weight: 700 !important;
+        }
+
+        [class*="st-key-save_edit_"] button:hover,
+        [class*="st-key-save_edit_"] button:focus,
+        [class*="st-key-save_edit_"] button:active {
+            background: #5DAE60 !important;
+            color: #10132F !important;
+            border-color: #5DAE60 !important;
+        }
+
+        [class*="st-key-discard_edit_"] button {
+            background: #E74C3C !important;
+            background-color: #E74C3C !important;
+            color: #FFFFFF !important;
+            border: 1px solid #D6382B !important;
+            border-radius: 8px !important;
+            font-weight: 700 !important;
+        }
+
+        [class*="st-key-discard_edit_"] button:hover,
+        [class*="st-key-discard_edit_"] button:focus,
+        [class*="st-key-discard_edit_"] button:active {
+            background: #D6382B !important;
+            color: #FFFFFF !important;
+            border-color: #D6382B !important;
+        }
+
 
         </style>
     """, unsafe_allow_html=True)

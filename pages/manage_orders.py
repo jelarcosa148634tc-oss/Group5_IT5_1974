@@ -1,39 +1,48 @@
 import streamlit as st
+
 from database import get_orders
+import ui_kit as ui
 
 
 def render():
 
-    st.title("📋 Manage Laundry Orders")
-
-    st.write(
-        "Monitor all customer orders and their progress "
-        "throughout the laundry process."
-    )
+    ui.load_ui_css("admin")
 
     orders = get_orders()
+
+    ui.page_header(
+        "Manage Laundry Orders",
+        "Monitor all customer orders and their progress "
+        "throughout the laundry process.",
+        pill=f"{len(orders)} orders"
+    )
 
     if not orders:
         st.info("No laundry orders have been recorded yet.")
         return
 
-    # FILTERS
-    st.subheader("Filter Orders")
-
     statuses = sorted(set(order[10] for order in orders))
 
-    col1, col2 = st.columns(2)
+    with st.container(key="kc_filters"):
 
-    with col1:
-        selected_status = st.selectbox(
-            "Order Status",
-            ["All"] + statuses
-        )
+        ui.section_title("Filter Orders")
 
-    with col2:
-        search_reference = st.text_input(
-            "Search Order Reference or Customer Name"
-        )
+        col1, col2 = st.columns(2)
+
+        with col1:
+            selected_status = st.selectbox(
+                "Order Status",
+                ["All"] + statuses
+            )
+
+        with col2:
+            search_reference = st.text_input(
+                "Search Orders",
+                placeholder=(
+                    "Order number, customer, contact, location, "
+                    "service, add-on, date..."
+                )
+            )
 
     filtered_orders = orders
 
@@ -43,25 +52,20 @@ def render():
             if order[10] == selected_status
         ]
 
-    if search_reference.strip():
+    terms = search_reference.strip().lower().split()
 
-        search = search_reference.strip().lower()
-
+    if terms:
         filtered_orders = [
             order for order in filtered_orders
-            if search in f"FF-{order[0]:04d}".lower()
-            or search in order[1].lower()
+            if all(term in ui.search_text(order) for term in terms)
         ]
 
-    st.divider()
-
-    st.subheader(f"Orders ({len(filtered_orders)})")
+    ui.section_title("Orders", len(filtered_orders))
 
     if not filtered_orders:
         st.warning("No orders match your filters.")
         return
 
-    # ORDER RECORDS
     for order in filtered_orders:
 
         order_id = order[0]
@@ -76,48 +80,48 @@ def render():
         status = order[10]
         payment_status = order[11]
 
-        with st.container(border=True):
+        location = order[15] if len(order) > 15 else ""
+        preferred_payment = order[14] if len(order) > 14 else None
+        paid_method = order[18] if len(order) > 18 else None
 
-            st.markdown(
-                f"### FF-{order_id:04d} — {customer_name}"
-            )
+        actual_text = (
+            f"{actual_kg:.1f} kg"
+            if actual_kg is not None
+            else "Not yet weighed"
+        )
 
-            st.caption(f"Submitted: {created_at}")
+        amount_text = (
+            ui.peso(total_amount)
+            if total_amount is not None
+            else "Not yet calculated"
+        )
 
-            col1, col2, col3 = st.columns(3)
+        card = (
+            '<div class="k-card">'
+            '<div class="k-top"><div>'
+            f'<div class="k-ref">{ui.ref(order_id)} — {ui.esc(customer_name)}</div>'
+            f'<div class="k-date">Submitted: {ui.esc(created_at)}</div>'
+            '</div><div class="k-side">'
+            f'{ui.status_badge(status)}{ui.payment_badge(payment_status)}'
+            '</div></div>'
+            + ui.tiles([
+                ("Contact", ui.esc(contact or "Not provided")),
+                ("Location", ui.esc(location or "Not provided")),
+                ("Service", ui.esc(service_name)),
+                ("Estimated Weight", f"{float(estimated_kg):.1f} kg"),
+                ("Actual Weight", actual_text),
+                (
+                    "Payment Method",
+                    ui.esc(paid_method or preferred_payment or "Not specified")
+                ),
+                ("Final Amount", amount_text, True),
+            ])
+            + ui.addon_chips(order)
+        )
 
-            with col1:
-                st.write("**Contact**")
-                st.write(contact or "Not provided")
+        if notes:
+            card += ui.note_block("Special Instructions", notes)
 
-                st.write("**Service**")
-                st.write(service_name)
+        card += '</div>'
 
-            with col2:
-                st.write("**Estimated Weight**")
-                st.write(f"{estimated_kg:.1f} kg")
-
-                st.write("**Actual Weight**")
-                st.write(
-                    f"{actual_kg:.1f} kg"
-                    if actual_kg is not None
-                    else "Not yet weighed"
-                )
-
-            with col3:
-                st.write("**Order Status**")
-                st.write(status)
-
-                st.write("**Payment**")
-                st.write(payment_status)
-
-                st.write("**Final Amount**")
-                st.write(
-                    f"₱{total_amount:,.2f}"
-                    if total_amount is not None
-                    else "Not yet calculated"
-                )
-
-            if notes:
-                st.write("**Special Instructions**")
-                st.info(notes)
+        st.markdown(card, unsafe_allow_html=True)
