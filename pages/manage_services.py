@@ -17,7 +17,6 @@ except ImportError:
 try:
     from database import activate_service
 except ImportError:
-    # database.py has no activate_service yet, so do it here
     from database import connect
 
     def activate_service(service_id):
@@ -37,11 +36,71 @@ def render():
 
     ui.load_ui_css("admin")
 
+    st.markdown(
+        """<style>
+/* Four tabs as equal-width button-like tabs that fit the screen */
+[data-testid="stMain"] div[data-baseweb="tab-list"] {
+    display: flex !important;
+    gap: 10px !important;
+    width: 100% !important;
+    border-bottom: none !important;
+    padding: 4px 0 8px 0 !important;
+}
+[data-testid="stMain"] button[data-baseweb="tab"] {
+    flex: 1 1 0 !important;
+    height: 52px !important;
+    justify-content: center !important;
+    background: #FFFFFF !important;
+    border: 1.5px solid #C9D8EC !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 6px rgba(23, 63, 115, 0.08) !important;
+    transition: all 0.18s ease !important;
+}
+[data-testid="stMain"] button[data-baseweb="tab"] p {
+    color: #173F73 !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+}
+[data-testid="stMain"] button[data-baseweb="tab"]:hover {
+    transform: translateY(-2px) !important;
+    border-color: #2563A8 !important;
+    box-shadow: 0 6px 14px rgba(23, 63, 115, 0.18) !important;
+}
+[data-testid="stMain"] button[data-baseweb="tab"][aria-selected="true"] {
+    background: #173F73 !important;
+    border-color: #173F73 !important;
+}
+[data-testid="stMain"] button[data-baseweb="tab"][aria-selected="true"] p {
+    color: #FFFFFF !important;
+}
+[data-testid="stMain"] div[data-baseweb="tab-highlight"],
+[data-testid="stMain"] div[data-baseweb="tab-border"] {
+    display: none !important;
+}
+@media (max-width: 900px) {
+    [data-testid="stMain"] button[data-baseweb="tab"] p {
+        font-size: 13px !important;
+        white-space: normal !important;
+    }
+}
+[class*="st-key-deactivate_"] button {
+    border-color: #D92D20 !important;
+}
+[class*="st-key-deactivate_"] button p {
+    color: #B42318 !important;
+}
+[class*="st-key-deactivate_"] button:hover {
+    background-color: #FDE8E7 !important;
+}
+</style>""",
+        unsafe_allow_html=True
+    )
+
     ui.page_header(
         "Manage Laundry Services",
         "Manage the services, washing preferences, additional services "
-        "and payment options offered by I WISH YOU WASH HERE.",
-        pill=f"{len(get_all_services())} services"
+        "and payment options offered by I WISH YOU WASH HERE."
     )
 
     tab_services, tab_wash, tab_addons, tab_pay = st.tabs([
@@ -64,21 +123,6 @@ def render():
 
 def render_services():
 
-    st.markdown(
-        """<style>
-[class*="st-key-deactivate_"] button {
-    border-color: #D92D20 !important;
-}
-[class*="st-key-deactivate_"] button p {
-    color: #B42318 !important;
-}
-[class*="st-key-deactivate_"] button:hover {
-    background-color: #FDE8E7 !important;
-}
-</style>""",
-        unsafe_allow_html=True
-    )
-
     services = get_all_services()
 
     flash = st.session_state.pop("service_flash", None)
@@ -86,7 +130,6 @@ def render_services():
     if flash:
         st.success(flash)
 
-    # ADD NEW SERVICE
     with st.container(key="kc_add_service"):
 
         ui.section_title("Add New Service")
@@ -131,7 +174,6 @@ def render_services():
                 except sqlite3.IntegrityError:
                     st.error("A service with this name already exists.")
 
-    # EXISTING SERVICES
     ui.section_title("Existing Services", len(services))
 
     if not services:
@@ -188,8 +230,7 @@ def render_services():
                     f'{status_badge}</div></div>',
                     unsafe_allow_html=True
                 )
-
-                # EDIT SERVICE
+                
                 with st.expander("Edit Service"):
 
                     with st.form(f"edit_service_{service_id}"):
@@ -239,7 +280,6 @@ def render_services():
                                     "Another service already uses that name."
                                 )
 
-                # DEACTIVATE / ACTIVATE SERVICE
                 if active:
 
                     if st.button(
