@@ -9,6 +9,23 @@ from database import (
 )
 import ui_kit as ui
 
+try:
+    from database import activate_service
+except ImportError:
+    from database import connect
+
+    def activate_service(service_id):
+
+        with connect() as conn:
+
+            conn.execute("""
+                UPDATE services
+                SET active = 1
+                WHERE id = ?
+            """, (service_id,))
+
+            conn.commit()
+
 
 def render():
 
@@ -30,6 +47,11 @@ def render():
     )
 
     services = get_all_services()
+
+    flash = st.session_state.pop("service_flash", None)
+
+    if flash:
+        st.success(flash)
 
     ui.page_header(
         "Manage Laundry Services",
@@ -74,7 +96,9 @@ def render():
                         price
                     )
 
-                    st.success("New laundry service added!")
+                    st.session_state["service_flash"] = (
+                        "New laundry service added!"
+                    )
                     st.rerun()
 
                 except sqlite3.IntegrityError:
@@ -85,6 +109,26 @@ def render():
     if not services:
         st.info("No services have been added yet.")
         return
+
+    if not any(service[4] for service in services):
+        st.markdown(
+            ui.callout(
+                "All services are inactive. Customers cannot place new "
+                "orders until you activate at least one service.",
+                "warn"
+            ),
+            unsafe_allow_html=True
+        )
+
+    else:
+        st.markdown(
+            ui.callout(
+                "Inactive services stay visible to customers, but they are "
+                "blurred and cannot be selected.",
+                "info"
+            ),
+            unsafe_allow_html=True
+        )
 
     columns = st.columns(2, gap="large")
 
@@ -156,7 +200,9 @@ def render():
                                     new_price
                                 )
 
-                                st.success("Service updated!")
+                                st.session_state["service_flash"] = (
+                                    "Service updated!"
+                                )
                                 st.rerun()
 
                             except sqlite3.IntegrityError:
@@ -174,5 +220,23 @@ def render():
 
                         deactivate_service(service_id)
 
-                        st.success("Service deactivated.")
+                        st.session_state["service_flash"] = (
+                            f"{name} was deactivated."
+                        )
+                        st.rerun()
+
+                else:
+
+                    if st.button(
+                        "Activate Service",
+                        key=f"activate_{service_id}",
+                        type="primary",
+                        use_container_width=True
+                    ):
+
+                        activate_service(service_id)
+
+                        st.session_state["service_flash"] = (
+                            f"{name} is active again."
+                        )
                         st.rerun()
