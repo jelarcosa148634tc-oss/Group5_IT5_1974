@@ -576,7 +576,6 @@ def render():
 
     st.title("New Laundry Order")
 
-    # After a successful submit, show the confirmation instead of the form.
     if st.session_state.get("submitted_order_id") is not None:
         render_order_submitted(st.session_state["submitted_order_id"])
         return
@@ -587,8 +586,6 @@ def render():
         st.warning("No available laundry services at the moment.")
         return
 
-    # Only active services can be ordered. Inactive ones are still shown
-    # to the customer, blurred and not selectable.
     services = [service for service in all_services if service[4]]
 
     if not services:
@@ -609,12 +606,8 @@ def render():
 
         form_col, summary_col = st.columns([1.9, 1.1], gap="large")
 
-        # =====================================================
-        # LEFT SIDE: THE FORM
-        # =====================================================
         with form_col:
 
-            # 1. CUSTOMER INFORMATION
             with st.container(key="nl_section_1"):
 
                 section_header(
@@ -652,7 +645,6 @@ def render():
                     key="new_laundry_location"
                 )
 
-            # 2. SELECT LAUNDRY SERVICE
             with st.container(key="nl_section_2"):
 
                 section_header(
@@ -709,7 +701,6 @@ def render():
                     if service[0] == st.session_state.selected_laundry_service
                 )
 
-            # 3. LAUNDRY DETAILS
             with st.container(key="nl_section_3"):
 
                 section_header(
@@ -738,7 +729,6 @@ def render():
                     key="new_laundry_notes"
                 )
 
-            # 4. WASHING PREFERENCES (admin-managed, selectable cards)
             with st.container(key="nl_section_4"):
 
                 section_header(4, "Washing Preferences",
@@ -749,7 +739,6 @@ def render():
                     "new_laundry_detergent", "det"
                 ) or "Standard"
 
-            # 5. ADDITIONAL SERVICES (admin-managed, selectable cards)
             with st.container(key="nl_section_5"):
 
                 section_header(
@@ -838,7 +827,6 @@ def render():
                                 "quantity": 1
                             })
 
-            # 6. PAYMENT PREFERENCE (admin-managed, selectable cards)
             with st.container(key="nl_section_6"):
 
                 section_header(
@@ -862,9 +850,6 @@ def render():
                     unsafe_allow_html=True
                 )
 
-        # =====================================================
-        # RIGHT SIDE: ORDER SUMMARY (stays on screen while scrolling)
-        # =====================================================
         with summary_col:
 
             with st.container(key="nl_summary"):
@@ -881,8 +866,6 @@ def render():
 
                 estimated_total = service_total + add_ons_total
 
-                # Total first, so it is always the first thing the
-                # customer sees in the pinned panel.
                 st.html(
                     f"""
                     <div style="
@@ -993,9 +976,6 @@ def render():
 
                         try:
 
-                            # No Streamlit calls between create_order() and
-                            # saving the id, so a fast second click cannot
-                            # slip in between and create a duplicate.
                             new_order_id = create_order(
                                 customer_name=customer_name.strip(),
                                 contact=contact.strip(),
