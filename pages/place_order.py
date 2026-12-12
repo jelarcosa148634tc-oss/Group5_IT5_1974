@@ -2,7 +2,7 @@ import html
 
 import streamlit as st
 
-from database import get_services, create_order
+from database import get_all_services, create_order
 
 
 def load_new_laundry_css():
@@ -170,6 +170,52 @@ div.st-key-new_laundry_card {
 .svc-card.compact .svc-price {
     font-size: 15px;
     margin-top: 6px;
+}
+
+.svc-wrap {
+    position: relative;
+}
+.svc-card.unavailable {
+    filter: blur(2.5px) grayscale(0.7);
+    opacity: 0.6;
+    user-select: none;
+    pointer-events: none;
+}
+[class*="st-key-service_card_"]:hover .svc-card.unavailable {
+    transform: none !important;
+    box-shadow: none !important;
+    border-color: #DCE8EE !important;
+}
+.svc-unavail {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    background: #10132F;
+    color: #FFFFFF !important;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 6px 18px;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+.nl-closed {
+    background: #FFF6DD;
+    border: 1px solid #F2DCA0;
+    border-radius: 14px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+}
+.nl-closed-title {
+    color: #7A4B07;
+    font-size: 19px;
+    font-weight: 700;
+}
+.nl-closed-text {
+    color: #5F3B06;
+    font-size: 15px;
+    margin-top: 4px;
 }
 
 [class*="st-key-choose_service_"] button,
@@ -391,6 +437,63 @@ def render_addon_card(code, name, price_text):
     return is_on
 
 
+def service_card_html(service, is_selected=False, available=True):
+
+    name = html.escape(str(service[1]))
+    description = html.escape(str(service[2] or "Laundry service"))
+    price = float(service[3])
+
+    if not available:
+        return (
+            '<div class="svc-wrap">'
+            '<div class="svc-card unavailable">'
+            f'<div class="svc-name">{name}</div>'
+            f'<div class="svc-desc">{description}</div>'
+            f'<div class="svc-price">₱{price:,.2f} / kg</div>'
+            '</div>'
+            '<div class="svc-unavail">Unavailable</div>'
+            '</div>'
+        )
+
+    badge = '<div class="svc-badge">Selected</div>' if is_selected else ""
+    selected_class = " selected" if is_selected else ""
+
+    return (
+        f'<div class="svc-card{selected_class}">'
+        f'{badge}'
+        f'<div class="svc-name">{name}</div>'
+        f'<div class="svc-desc">{description}</div>'
+        f'<div class="svc-price">₱{price:,.2f} / kg</div>'
+        f'</div>'
+    )
+
+
+def render_ordering_closed(all_services):
+    """Every service is switched off: no new orders can be placed."""
+
+    with st.container(key="nl_section_closed"):
+
+        st.markdown(
+            '<div class="nl-closed">'
+            '<div class="nl-closed-title">'
+            'Online ordering is currently closed</div>'
+            '<div class="nl-closed-text">All of our laundry services are '
+            'unavailable right now. Please check back later.</div>'
+            '</div>',
+            unsafe_allow_html=True
+        )
+
+        columns = st.columns(2)
+
+        for index, service in enumerate(all_services):
+
+            with columns[index % 2]:
+                st.markdown(
+                    service_card_html(service, available=False),
+                    unsafe_allow_html=True
+                )
+
+
 def render():
 
     load_new_laundry_css()
@@ -401,10 +504,16 @@ def render():
         render_order_submitted(st.session_state["submitted_order_id"])
         return
 
-    services = get_services()
+    all_services = get_all_services()
+
+    if not all_services:
+        st.warning("No available laundry services at the moment.")
+        return
+
+    services = [service for service in all_services if service[4]]
 
     if not services:
-        st.warning("No available laundry services at the moment.")
+        render_ordering_closed(all_services)
         return
 
     service_ids = [service[0] for service in services]
@@ -469,17 +578,14 @@ def render():
 
                 service_columns = st.columns(2)
 
-                for index, service in enumerate(services):
+                for index, service in enumerate(all_services):
 
                     service_id = service[0]
-                    service_name = html.escape(str(service[1]))
-                    description = html.escape(
-                        str(service[2] or "Laundry service")
-                    )
-                    price = float(service[3])
+                    is_available = bool(service[4])
 
                     is_selected = (
-                        st.session_state.selected_laundry_service
+                        is_available
+                        and st.session_state.selected_laundry_service
                         == service_id
                     )
 
@@ -487,24 +593,23 @@ def render():
 
                         with st.container(key=f"service_card_{service_id}"):
 
-                            badge = (
-                                '<div class="svc-badge">Selected</div>'
-                                if is_selected else ""
-                            )
-                            selected_class = " selected" if is_selected else ""
-
                             st.markdown(
-                                f'<div class="svc-card{selected_class}">'
-                                f'{badge}'
-                                f'<div class="svc-name">{service_name}</div>'
-                                f'<div class="svc-desc">{description}</div>'
-                                f'<div class="svc-price">'
-                                f'₱{price:,.2f} / kg</div>'
-                                f'</div>',
+                                service_card_html(
+                                    service, is_selected, is_available
+                                ),
                                 unsafe_allow_html=True
                             )
 
-                            if st.button(
+                            if not is_available:
+
+                                st.button(
+                                    "Unavailable",
+                                    key=f"choose_service_{service_id}",
+                                    use_container_width=True,
+                                    disabled=True
+                                )
+
+                            elif st.button(
                                 "Selected" if is_selected else "Choose Service",
                                 key=f"choose_service_{service_id}",
                                 use_container_width=True,
@@ -910,7 +1015,6 @@ def render():
                         new_order_id = None
 
                         try:
-
                             new_order_id = create_order(
                                 customer_name=customer_name.strip(),
                                 contact=contact.strip(),
