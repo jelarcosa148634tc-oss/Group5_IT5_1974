@@ -3,11 +3,14 @@ import html
 import streamlit as st
 
 from database import get_all_services, create_order
+import options_store as store
 
 
 def load_new_laundry_css():
     st.markdown(
         """<style>
+/* The big blue card from styles.py becomes an invisible wrapper.
+   The key is kept so the button/input rules in styles.py still apply. */
 div.st-key-new_laundry_card {
     background: transparent !important;
     border: none !important;
@@ -15,6 +18,7 @@ div.st-key-new_laundry_card {
     padding: 0 !important;
 }
 
+/* ---------- Section cards ---------- */
 [class*="st-key-nl_section_"],
 .st-key-nl_summary {
     background: #FFFFFF;
@@ -28,6 +32,7 @@ div.st-key-new_laundry_card {
     padding: 20px 22px;
 }
 
+/* Keep the whole Order Summary column on screen while scrolling */
 [data-testid="stColumn"]:has(.st-key-nl_summary),
 [data-testid="column"]:has(.st-key-nl_summary) {
     position: sticky;
@@ -35,6 +40,7 @@ div.st-key-new_laundry_card {
     align-self: flex-start;
 }
 
+/* ---------- Section header ---------- */
 .nl-head {
     display: flex;
     align-items: center;
@@ -77,6 +83,7 @@ div.st-key-new_laundry_card {
     margin: 10px 0 0 0;
 }
 
+/* ---------- Inputs ---------- */
 .st-key-new_laundry_card [data-testid="stWidgetLabel"] p {
     font-weight: 600;
     font-size: 15px !important;
@@ -108,6 +115,7 @@ div.st-key-new_laundry_card {
     background-color: #EAF5FC;
 }
 
+/* ---------- Selectable cards (services, add-ons, payment) ---------- */
 .svc-card {
     position: relative;
     background: #FFFFFF;
@@ -172,6 +180,7 @@ div.st-key-new_laundry_card {
     margin-top: 6px;
 }
 
+/* Services that were switched off by the admin: visible but blurred */
 .svc-wrap {
     position: relative;
 }
@@ -218,6 +227,7 @@ div.st-key-new_laundry_card {
     margin-top: 4px;
 }
 
+/* Buttons under the cards */
 [class*="st-key-choose_service_"] button,
 [class*="st-key-addon_btn_"] button,
 [class*="st-key-pay_btn_"] button {
@@ -259,6 +269,7 @@ div.st-key-new_laundry_card {
     background-color: #BFEAF5 !important;
 }
 
+/* ---------- Order summary ---------- */
 .nl-receipt {
     max-height: 190px;
     overflow-y: auto;
@@ -401,40 +412,105 @@ def toggle_state(state_key):
     st.session_state[state_key] = not st.session_state.get(state_key, False)
 
 
-def set_payment_choice(method):
-    st.session_state["payment_preference_choice"] = method
+def set_choice(state_key, value):
+    st.session_state[state_key] = value
 
 
-def render_addon_card(code, name, price_text):
+def option_card_html(name, note, selected=False, available=True,
+                     selected_text="Selected", compact=True):
+    """HTML for a small option card. Unavailable ones are blurred."""
+
+    size = " compact" if compact else ""
+    note_html = f'<div class="svc-desc">{html.escape(note)}</div>' if note else ""
+
+    if not available:
+        return (
+            '<div class="svc-wrap">'
+            f'<div class="svc-card{size} unavailable">'
+            f'<div class="svc-name">{html.escape(name)}</div>{note_html}'
+            '</div><div class="svc-unavail">Unavailable</div></div>'
+        )
+
+    badge = (f'<div class="svc-badge">{selected_text}</div>'
+             if selected else "")
+    selected_class = " selected" if selected else ""
+
+    return (
+        f'<div class="svc-card{size}{selected_class}">{badge}'
+        f'<div class="svc-name">{html.escape(name)}</div>{note_html}</div>'
+    )
+
+
+def render_addon_card(code, name, price_text, available=True):
     """A selectable add-on card. Returns True when the add-on is selected."""
 
     state_key = f"addon_state_{code}"
-    is_on = st.session_state.get(state_key, False)
+    is_on = bool(available and st.session_state.get(state_key, False))
 
     with st.container(key=f"addon_card_{code}"):
 
-        badge = '<div class="svc-badge">Added</div>' if is_on else ""
-        selected_class = " selected" if is_on else ""
-
         st.markdown(
-            f'<div class="svc-card compact{selected_class}">'
-            f'{badge}'
-            f'<div class="svc-name">{html.escape(name)}</div>'
-            f'<div class="svc-price">{html.escape(price_text)}</div>'
-            f'</div>',
+            option_card_html(name, price_text, is_on, available, "Added"),
             unsafe_allow_html=True
         )
 
-        st.button(
-            "Added" if is_on else "Add",
-            key=f"addon_btn_{code}",
-            on_click=toggle_state,
-            args=(state_key,),
-            use_container_width=True,
-            type="primary" if is_on else "secondary"
-        )
+        if not available:
+            st.button("Unavailable", key=f"addon_btn_{code}",
+                      use_container_width=True, disabled=True)
+        else:
+            st.button(
+                "Added" if is_on else "Add",
+                key=f"addon_btn_{code}",
+                on_click=toggle_state,
+                args=(state_key,),
+                use_container_width=True,
+                type="primary" if is_on else "secondary"
+            )
 
     return is_on
+
+
+def render_choice_cards(options, state_key, key_prefix):
+    """Single-choice cards (washing preference / payment). Inactive options
+    are shown blurred and cannot be picked. Returns the chosen name."""
+
+    active_names = [o["name"] for o in options if o["active"]]
+
+    if st.session_state.get(state_key) not in active_names:
+        st.session_state[state_key] = active_names[0] if active_names else ""
+
+    chosen = st.session_state[state_key]
+    columns = st.columns(3)
+
+    for index, opt in enumerate(options):
+
+        is_chosen = opt["active"] and opt["name"] == chosen
+
+        with columns[index % 3]:
+
+            with st.container(key=f"pay_card_{key_prefix}{opt['id']}"):
+
+                st.markdown(
+                    option_card_html(opt["name"], opt["description"],
+                                     is_chosen, opt["active"]),
+                    unsafe_allow_html=True
+                )
+
+                if not opt["active"]:
+                    st.button("Unavailable",
+                              key=f"pay_btn_{key_prefix}{opt['id']}",
+                              use_container_width=True, disabled=True)
+                else:
+                    st.button(
+                        "Selected" if is_chosen else "Choose",
+                        key=f"pay_btn_{key_prefix}{opt['id']}",
+                        on_click=set_choice,
+                        args=(state_key, opt["name"]),
+                        use_container_width=True,
+                        type="primary" if is_chosen else "secondary"
+                    )
+
+    return st.session_state[state_key]
 
 
 def service_card_html(service, is_selected=False, available=True):
@@ -500,6 +576,7 @@ def render():
 
     st.title("New Laundry Order")
 
+    # After a successful submit, show the confirmation instead of the form.
     if st.session_state.get("submitted_order_id") is not None:
         render_order_submitted(st.session_state["submitted_order_id"])
         return
@@ -510,6 +587,8 @@ def render():
         st.warning("No available laundry services at the moment.")
         return
 
+    # Only active services can be ordered. Inactive ones are still shown
+    # to the customer, blurred and not selectable.
     services = [service for service in all_services if service[4]]
 
     if not services:
@@ -522,7 +601,7 @@ def render():
         st.session_state.selected_laundry_service = services[0][0]
 
     if "payment_preference_choice" not in st.session_state:
-        st.session_state["payment_preference_choice"] = "Cash"
+        st.session_state["payment_preference_choice"] = ""
 
     selected_addons = []
 
@@ -530,8 +609,12 @@ def render():
 
         form_col, summary_col = st.columns([1.9, 1.1], gap="large")
 
+        # =====================================================
+        # LEFT SIDE: THE FORM
+        # =====================================================
         with form_col:
 
+            # 1. CUSTOMER INFORMATION
             with st.container(key="nl_section_1"):
 
                 section_header(
@@ -569,6 +652,7 @@ def render():
                     key="new_laundry_location"
                 )
 
+            # 2. SELECT LAUNDRY SERVICE
             with st.container(key="nl_section_2"):
 
                 section_header(
@@ -625,6 +709,7 @@ def render():
                     if service[0] == st.session_state.selected_laundry_service
                 )
 
+            # 3. LAUNDRY DETAILS
             with st.container(key="nl_section_3"):
 
                 section_header(
@@ -653,16 +738,18 @@ def render():
                     key="new_laundry_notes"
                 )
 
+            # 4. WASHING PREFERENCES (admin-managed, selectable cards)
             with st.container(key="nl_section_4"):
 
-                section_header(4, "Washing Preferences")
+                section_header(4, "Washing Preferences",
+                               "Choose your detergent preference.")
 
-                detergent_preference = st.selectbox(
-                    "Detergent Preference",
-                    ["Standard", "Hypoallergenic", "Own Detergent"],
-                    key="new_laundry_detergent"
-                )
+                detergent_preference = render_choice_cards(
+                    store.get_options(store.DETERGENT),
+                    "new_laundry_detergent", "det"
+                ) or "Standard"
 
+            # 5. ADDITIONAL SERVICES (admin-managed, selectable cards)
             with st.container(key="nl_section_5"):
 
                 section_header(
@@ -670,162 +757,88 @@ def render():
                     "Select the additional services you want."
                 )
 
-                st.markdown(
-                    '<div class="nl-group">'
-                    'Detergent &amp; Fabric Conditioner Upgrades</div>',
-                    unsafe_allow_html=True
-                )
+                addon_options = store.get_options(store.ADDON)
 
-                col1, col2, col3 = st.columns(3)
+                groups = []
+                for opt in addon_options:
+                    if opt["group"] not in groups:
+                        groups.append(opt["group"])
 
-                with col1:
-                    fabcon = render_addon_card(
-                        "fabcon", "Extra Fabcon / Scent Booster", "+₱20"
-                    )
-                with col2:
-                    bleach = render_addon_card(
-                        "bleach", "Zonrox / Color-Safe Bleach", "+₱20"
-                    )
-                with col3:
-                    baby_detergent = render_addon_card(
-                        "baby", "Hypoallergenic / Baby Detergent", "+₱35"
-                    )
+                for group in groups:
 
-                if fabcon:
-                    selected_addons.append({
-                        "name": "Extra Fabcon / Scent Booster",
-                        "price": 20.00,
-                        "quantity": 1
-                    })
-
-                if bleach:
-                    selected_addons.append({
-                        "name": "Zonrox / Color-Safe Bleach",
-                        "price": 20.00,
-                        "quantity": 1
-                    })
-
-                if baby_detergent:
-                    selected_addons.append({
-                        "name": "Hypoallergenic / Baby Detergent",
-                        "price": 35.00,
-                        "quantity": 1
-                    })
-
-                st.markdown(
-                    '<div class="nl-group">'
-                    'Stain &amp; Special Garment Care</div>',
-                    unsafe_allow_html=True
-                )
-
-                col1, col2, col3 = st.columns(3)
-
-                with col1:
-                    stain = render_addon_card(
-                        "stain", "Heavy Stain Pre-Treatment", "+₱30"
-                    )
-                with col2:
-                    mesh = render_addon_card(
-                        "mesh", "Mesh Laundry Bag Rental/Use", "+₱25"
-                    )
-                with col3:
-                    hanger = render_addon_card(
-                        "hanger", "Hanger Service", "From +₱5"
-                    )
-
-                if stain:
-                    selected_addons.append({
-                        "name": "Heavy Stain Pre-Treatment",
-                        "price": 30.00,
-                        "quantity": 1
-                    })
-
-                if mesh:
-                    selected_addons.append({
-                        "name": "Mesh Laundry Bag Rental/Use",
-                        "price": 25.00,
-                        "quantity": 1
-                    })
-
-                if hanger:
-
-                    hanger_col1, hanger_col2 = st.columns(2)
-
-                    with hanger_col1:
-                        hanger_option = st.radio(
-                            "Hanger Service Option",
-                            ["Per Piece (+₱5 each)", "Per Load (+₱30)"],
-                            key="new_laundry_hanger_option"
+                    if group:
+                        st.markdown(
+                            f'<div class="nl-group">'
+                            f'{html.escape(group)}</div>',
+                            unsafe_allow_html=True
                         )
 
-                    if hanger_option == "Per Piece (+₱5 each)":
+                    group_options = [o for o in addon_options
+                                     if o["group"] == group]
+                    columns = st.columns(3)
+                    hanger_on = False
 
-                        with hanger_col2:
-                            hanger_quantity = st.number_input(
-                                "Number of Clothes",
-                                min_value=1,
-                                max_value=100,
-                                value=1,
-                                step=1,
-                                key="new_laundry_hanger_qty"
+                    for index, opt in enumerate(group_options):
+
+                        is_hanger = opt["code"] == "hanger"
+                        price_text = (
+                            f"From +₱{opt['price']:,.0f}" if is_hanger
+                            else f"+₱{opt['price']:,.2f}".replace(".00", "")
+                        )
+
+                        with columns[index % 3]:
+                            is_on = render_addon_card(
+                                opt["id"], opt["name"], price_text,
+                                opt["active"]
                             )
 
-                        selected_addons.append({
-                            "name": "Hanger Service",
-                            "price": 5.00,
-                            "quantity": int(hanger_quantity)
-                        })
+                        if is_on and is_hanger:
+                            hanger_on = True
+                        elif is_on:
+                            selected_addons.append({
+                                "name": opt["name"],
+                                "price": float(opt["price"]),
+                                "quantity": 1
+                            })
 
-                    else:
+                    if hanger_on:
 
-                        selected_addons.append({
-                            "name": "Hanger Service",
-                            "price": 30.00,
-                            "quantity": 1
-                        })
+                        hanger_col1, hanger_col2 = st.columns(2)
 
-                st.markdown(
-                    '<div class="nl-group">'
-                    'Drying &amp; Folding Preferences</div>',
-                    unsafe_allow_html=True
-                )
+                        with hanger_col1:
+                            hanger_option = st.radio(
+                                "Hanger Service Option",
+                                ["Per Piece (+₱5 each)", "Per Load (+₱30)"],
+                                key="new_laundry_hanger_option"
+                            )
 
-                col1, col2, col3 = st.columns(3)
+                        if hanger_option == "Per Piece (+₱5 each)":
 
-                with col1:
-                    air_dry = render_addon_card(
-                        "airdry", "Air-Dry / Hang Dry Only", "+₱30"
-                    )
-                with col2:
-                    eco_bag = render_addon_card(
-                        "ecobag", "Eco-Bag / Reusable Laundry Bag", "+₱50"
-                    )
-                with col3:
-                    vacuum = render_addon_card(
-                        "vacuum", "Vacuum-Seal Packaging", "+₱40"
-                    )
+                            with hanger_col2:
+                                hanger_quantity = st.number_input(
+                                    "Number of Clothes",
+                                    min_value=1,
+                                    max_value=100,
+                                    value=1,
+                                    step=1,
+                                    key="new_laundry_hanger_qty"
+                                )
 
-                if air_dry:
-                    selected_addons.append({
-                        "name": "Air-Dry / Hang Dry Only",
-                        "price": 30.00,
-                        "quantity": 1
-                    })
+                            selected_addons.append({
+                                "name": "Hanger Service",
+                                "price": 5.00,
+                                "quantity": int(hanger_quantity)
+                            })
 
-                if eco_bag:
-                    selected_addons.append({
-                        "name": "Eco-Bag / Reusable Laundry Bag",
-                        "price": 50.00,
-                        "quantity": 1
-                    })
+                        else:
 
-                if vacuum:
-                    selected_addons.append({
-                        "name": "Vacuum-Seal Packaging",
-                        "price": 40.00,
-                        "quantity": 1
-                    })
+                            selected_addons.append({
+                                "name": "Hanger Service",
+                                "price": 30.00,
+                                "quantity": 1
+                            })
 
+            # 6. PAYMENT PREFERENCE (admin-managed, selectable cards)
             with st.container(key="nl_section_6"):
 
                 section_header(
@@ -833,55 +846,14 @@ def render():
                     "Choose how you plan to pay at the shop."
                 )
 
-                payment_options = [
-                    ("Cash", "Pay in cash at the shop"),
-                    ("GCash", "Pay with GCash at the shop"),
-                    ("Maya", "Pay with Maya at the shop"),
-                ]
+                render_choice_cards(
+                    store.get_options(store.PAYMENT),
+                    "payment_preference_choice", "pm"
+                )
 
-                payment_columns = st.columns(3)
-
-                for column, (method, method_note) in zip(
-                    payment_columns, payment_options
-                ):
-
-                    is_chosen = (
-                        st.session_state["payment_preference_choice"]
-                        == method
-                    )
-
-                    with column:
-
-                        with st.container(key=f"pay_card_{method.lower()}"):
-
-                            badge = (
-                                '<div class="svc-badge">Selected</div>'
-                                if is_chosen else ""
-                            )
-                            selected_class = " selected" if is_chosen else ""
-
-                            st.markdown(
-                                f'<div class="svc-card compact'
-                                f'{selected_class}">'
-                                f'{badge}'
-                                f'<div class="svc-name">{method}</div>'
-                                f'<div class="svc-desc">{method_note}</div>'
-                                f'</div>',
-                                unsafe_allow_html=True
-                            )
-
-                            st.button(
-                                "Selected" if is_chosen else "Choose",
-                                key=f"pay_btn_{method.lower()}",
-                                on_click=set_payment_choice,
-                                args=(method,),
-                                use_container_width=True,
-                                type="primary" if is_chosen else "secondary"
-                            )
-
-                payment_preference = st.session_state[
-                    "payment_preference_choice"
-                ]
+                payment_preference = (
+                    st.session_state["payment_preference_choice"] or "Cash"
+                )
 
                 st.markdown(
                     '<p class="nl-note">Payment will be completed at the '
@@ -890,6 +862,9 @@ def render():
                     unsafe_allow_html=True
                 )
 
+        # =====================================================
+        # RIGHT SIDE: ORDER SUMMARY (stays on screen while scrolling)
+        # =====================================================
         with summary_col:
 
             with st.container(key="nl_summary"):
@@ -906,6 +881,8 @@ def render():
 
                 estimated_total = service_total + add_ons_total
 
+                # Total first, so it is always the first thing the
+                # customer sees in the pinned panel.
                 st.html(
                     f"""
                     <div style="
@@ -1015,6 +992,10 @@ def render():
                         new_order_id = None
 
                         try:
+
+                            # No Streamlit calls between create_order() and
+                            # saving the id, so a fast second click cannot
+                            # slip in between and create a duplicate.
                             new_order_id = create_order(
                                 customer_name=customer_name.strip(),
                                 contact=contact.strip(),
