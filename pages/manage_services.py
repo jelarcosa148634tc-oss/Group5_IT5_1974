@@ -8,10 +8,16 @@ from database import (
     deactivate_service
 )
 import ui_kit as ui
+import options_store as store
+try:
+    from pages.manage_options import render_options
+except ImportError:
+    from manage_options import render_options
 
 try:
     from database import activate_service
 except ImportError:
+    # database.py has no activate_service yet, so do it here
     from database import connect
 
     def activate_service(service_id):
@@ -30,6 +36,33 @@ except ImportError:
 def render():
 
     ui.load_ui_css("admin")
+
+    ui.page_header(
+        "Manage Laundry Services",
+        "Manage the services, washing preferences, additional services "
+        "and payment options offered by I WISH YOU WASH HERE.",
+        pill=f"{len(get_all_services())} services"
+    )
+
+    tab_services, tab_wash, tab_addons, tab_pay = st.tabs([
+        "Laundry Services", "Washing Preferences",
+        "Additional Services", "Payment Preferences"
+    ])
+
+    with tab_services:
+        render_services()
+
+    with tab_wash:
+        render_options(store.DETERGENT)
+
+    with tab_addons:
+        render_options(store.ADDON)
+
+    with tab_pay:
+        render_options(store.PAYMENT)
+
+
+def render_services():
 
     st.markdown(
         """<style>
@@ -53,13 +86,7 @@ def render():
     if flash:
         st.success(flash)
 
-    ui.page_header(
-        "Manage Laundry Services",
-        "Add, edit, and manage the laundry services offered by "
-        "I WISH YOU WASH HERE.",
-        pill=f"{len(services)} services"
-    )
-
+    # ADD NEW SERVICE
     with st.container(key="kc_add_service"):
 
         ui.section_title("Add New Service")
@@ -104,6 +131,7 @@ def render():
                 except sqlite3.IntegrityError:
                     st.error("A service with this name already exists.")
 
+    # EXISTING SERVICES
     ui.section_title("Existing Services", len(services))
 
     if not services:
@@ -161,6 +189,7 @@ def render():
                     unsafe_allow_html=True
                 )
 
+                # EDIT SERVICE
                 with st.expander("Edit Service"):
 
                     with st.form(f"edit_service_{service_id}"):
@@ -210,6 +239,7 @@ def render():
                                     "Another service already uses that name."
                                 )
 
+                # DEACTIVATE / ACTIVATE SERVICE
                 if active:
 
                     if st.button(
