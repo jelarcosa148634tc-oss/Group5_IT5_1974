@@ -1,20 +1,25 @@
 import streamlit as st
+
 from database import get_orders, get_services
+import ui_kit as ui
+
+
+STATUSES = [
+    "Online Order Submitted",
+    "Laundry Received",
+    "Processing",
+    "Ready for Pickup",
+    "Claimed"
+]
 
 
 def render():
 
-    st.title("⚙️ Admin Dashboard")
-
-    st.write(
-        "Welcome to the FreshFold administration panel. "
-        "Monitor your laundry shop operations."
-    )
+    ui.load_ui_css("admin")
 
     orders = get_orders()
     services = get_services()
 
-    # ORDER STATISTICS
     total_orders = len(orders)
 
     total_customers = len(set(
@@ -35,72 +40,89 @@ def render():
         if order[11] == "Paid"
     )
 
-    st.subheader("Business Overview")
-
-    col1, col2, col3, col4 = st.columns(4)
-
-    col1.metric("Total Orders", total_orders)
-    col2.metric("Total Customers", total_customers)
-    col3.metric("Available Services", available_services)
-    col4.metric("Completed Orders", completed_orders)
-
-    st.metric(
-        "Total Recorded Revenue",
-        f"₱{total_revenue:,.2f}"
+    ui.page_header(
+        "Admin Dashboard",
+        "Welcome to the I WISH YOU WASH HERE administration panel. "
+        "Monitor your laundry shop operations.",
+        pill=f"{total_orders} total orders"
     )
 
-    st.divider()
+    ui.section_title("Business Overview")
 
-    # ORDER STATUS OVERVIEW
-    st.subheader("Order Status Overview")
+    ui.stat_cards([
+        {
+            "title": "Total Orders",
+            "value": total_orders,
+            "note": "All recorded orders",
+            "icon": "wirte.png",
+            "start": "#1E6FB8", "end": "#2F80D0",
+        },
+        {
+            "title": "Total Customers",
+            "value": total_customers,
+            "note": "Unique customer names",
+            "icon": "user.png",
+            "start": "#0F766E", "end": "#14958B",
+        },
+        {
+            "title": "Available Services",
+            "value": available_services,
+            "note": "Currently offered",
+            "icon": "setting.png",
+            "start": "#B94F06", "end": "#D9690F",
+        },
+        {
+            "title": "Completed Orders",
+            "value": completed_orders,
+            "note": "Claimed by customers",
+            "icon": "red_clipboard.png",
+            "start": "#4C3FA3", "end": "#6455C7",
+        },
+        {
+            "title": "Total Recorded Revenue",
+            "value": ui.peso(total_revenue),
+            "note": "From paid orders",
+            "icon": "growth-graph.png",
+            "start": "#187A41", "end": "#2A9D5C",
+        },
+    ])
 
-    statuses = [
-        "Online Order Submitted",
-        "Laundry Received",
-        "Processing",
-        "Ready for Pickup",
-        "Claimed"
-    ]
+    with st.container(key="kc_status"):
 
-    for status in statuses:
+        ui.section_title("Order Status Overview")
 
-        count = sum(
-            order[10] == status
-            for order in orders
-        )
+        bars = []
 
-        st.write(f"**{status}**")
+        for status in STATUSES:
 
-        st.progress(
-            count / total_orders if total_orders else 0
-        )
+            count = sum(
+                order[10] == status
+                for order in orders
+            )
 
-        st.caption(f"{count} order(s)")
+            bars.append((
+                status,
+                f"{count} order(s)",
+                count / total_orders if total_orders else 0,
+                ui.STATUS_BAR_COLORS.get(status, "#2563A8")
+            ))
 
-    st.divider()
+        st.markdown(ui.bar_list(bars), unsafe_allow_html=True)
 
-    # RECENT ORDERS
-    st.subheader("Recent Laundry Orders")
+    ui.section_title("Recent Laundry Orders")
 
     if not orders:
         st.info("No laundry orders have been recorded yet.")
         return
 
+    rows = ""
+
     for order in orders[:5]:
 
-        with st.container(border=True):
+        rows += ui.row(
+            f"{ui.ref(order[0])} — {ui.esc(order[1])}",
+            [f"{ui.esc(order[4])} · {float(order[5]):.1f} kg"],
+            ui.status_badge(order[10]) + ui.payment_badge(order[11])
+        )
 
-            col1, col2 = st.columns([3, 1])
-
-            with col1:
-                st.markdown(
-                    f"**FF-{order[0]:04d} — {order[1]}**"
-                )
-
-                st.caption(
-                    f"{order[4]} • {order[5]:.1f} kg"
-                )
-
-            with col2:
-                st.write(order[10])
-                st.caption(order[11])
+    st.markdown(rows, unsafe_allow_html=True)
