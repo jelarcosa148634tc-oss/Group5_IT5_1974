@@ -45,13 +45,33 @@ def render():
 
             ui.section_title("Order Information")
 
+            location = (
+                selected_order[15] if len(selected_order) > 15 else ""
+            )
+            detergent = (
+                selected_order[13] if len(selected_order) > 13 else None
+            )
+            preferred_payment = (
+                selected_order[14] if len(selected_order) > 14 else None
+            )
+            separate = (
+                "Yes" if len(selected_order) > 12 and selected_order[12]
+                else "No"
+            )
+
             info = ui.tiles([
                 ("Order Reference", ui.ref(selected_order[0])),
                 ("Customer Name", ui.esc(selected_order[1])),
                 ("Contact", ui.esc(selected_order[2] or "Not provided")),
+                ("Location", ui.esc(location or "Not provided")),
                 ("Laundry Service", ui.esc(selected_order[4])),
                 ("Estimated Weight", f"{float(selected_order[5]):.1f} kg"),
+                ("Detergent", ui.esc(detergent or "Standard")),
+                ("Separate Whites / Colors", separate),
+                ("Preferred Payment", ui.esc(preferred_payment or "Not specified")),
             ])
+
+            info += ui.addon_chips(selected_order)
 
             if selected_order[8]:
                 info += ui.note_block(
@@ -87,13 +107,26 @@ def render():
                 st.error("The original service is no longer available.")
                 return
 
-            final_amount = actual_weight * service_price
+            service_amount = actual_weight * service_price
+            add_ons_amount = ui.addons_total(selected_order)
+            add_ons_count = len(ui.get_addons(selected_order))
+            final_amount = service_amount + add_ons_amount
 
             st.markdown(
-                ui.money_box(
+                ui.receipt([
+                    (
+                        f"Laundry ({actual_weight:.1f} kg × ₱{service_price:.2f})",
+                        ui.peso(service_amount)
+                    ),
+                    (
+                        f"Add-ons ({add_ons_count})",
+                        ui.peso(add_ons_amount)
+                    ),
+                ])
+                + ui.money_box(
                     "Final Laundry Charge",
                     ui.peso(final_amount),
-                    f"{actual_weight:.1f} kg × ₱{service_price:.2f} per kg"
+                    "Laundry charge + add-ons"
                 ),
                 unsafe_allow_html=True
             )

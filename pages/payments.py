@@ -1,283 +1,1330 @@
 import streamlit as st
-import base64
-from pathlib import Path
+import json
+import html
+from datetime import date, datetime
 
-from database import get_orders, record_payment
-
-
-def get_icon(filename):
-    image_path = Path("assets") / filename
-
-    if not image_path.exists():
-        return ""
-
-    image_data = base64.b64encode(
-        image_path.read_bytes()
-    ).decode()
-
-    return f"data:image/png;base64,{image_data}"
+from database import (
+    get_orders,
+    get_services,
+    update_order,
+    cancel_order
+)
 
 
-def render():
+TRACKER_STAGES = [
+    "Order Placed",
+    "Payment",
+    "Washing & Drying",
+    "Folding / Pressing",
+    "Ready for Pickup",
+    "Completed"
+]
 
-    st.title("Laundry Payments")
+
+def get_current_stage(order):
+
+    status = order[10]
+    payment_status = order[11]
+
+    if status == "Online Order Submitted":
+        return 0
+
+    if status == "Laundry Received":
+
+        if payment_status == "Paid":
+            return 2
+
+        return 1
+
+    if status == "Processing":
+        return 2
+
+    if status == "Folding / Pressing":
+        return 3
+
+    if status == "Ready for Pickup":
+        return 4
+
+    if status == "Claimed":
+        return 5
+
+    return 0
+
+
+
+def get_addons(order):
+
+    try:
+        if len(order) > 16 and order[16]:
+            return json.loads(order[16])
+    except (json.JSONDecodeError, TypeError):
+        pass
+
+    return []
+
+
+
+
+def render_progress_tracker(order):
+
+    current_stage = get_current_stage(order)
+    is_completed = order[10] == "Claimed"
+
+    steps = ""
+
+    for index, stage in enumerate(TRACKER_STAGES):
+
+        if is_completed or index < current_stage:
+            state, symbol = "done", "✓"
+
+        elif index == current_stage:
+            state, symbol = "current", str(index + 1)
+
+        else:
+            state, symbol = "todo", str(index + 1)
+
+        steps += (
+            f'<div class="tk-step {state}">'
+            f'<div class="tk-dot">{symbol}</div>'
+            f'<div class="tk-label">{html.escape(stage)}</div>'
+            f'</div>'
+        )
 
     st.markdown(
-        "Manage customer payments and payment records."
+        f'<div class="tk">{steps}</div>',
+        unsafe_allow_html=True
     )
+
+def render_edit_form(order):
+
+    order_id = order[0]
+    edit_key = f"edit_order_{order_id}"
+
+    st.markdown("#### Edit Order Information")
+
+    services = get_services()
+    service_options = list(services)
+
+    current_service = (
+        order[3],
+        order[4],
+        "",
+        0.0
+    )
+
+    if not any(service[0] == order[3] for service in service_options):
+        service_options.append(current_service)
+
+    service_ids = [service[0] for service in service_options]
+    current_service_index = service_ids.index(order[3])
+
+    customer_parts = order[1].split(",", 1)
+
+    if len(customer_parts) == 2:
+        default_last_name = customer_parts[0].strip()
+        default_first_name = customer_parts[1].strip()
+    else:
+        default_first_name = order[1]
+        default_last_name = ""
+
+    with st.form(key=f"edit_order_form_{order_id}"):
+
+        name_col1, name_col2 = st.columns(2)
+
+        with name_col1:
+            first_name = st.text_input(
+                "First Name",
+                value=default_first_name
+            )
+
+        with name_col2:
+            last_name = st.text_input(
+                "Last Name",
+                value=default_last_name
+            )
+
+        contact = st.text_input(
+            "Contact Number",
+            value=order[2] or ""
+        )
+
+        customer_location = st.text_input(
+            "Customer Location",
+            value=order[15] if len(order) > 15 and order[15] else ""
+        )
+
+        selected_service = st.selectbox(
+            "Laundry Service",
+            service_options,
+            index=current_service_index,
+            format_func=lambda service: service[1]
+        )
+
+        estimated_weight = st.number_input(
+            "Estimated Laundry Weight (kg)",
+            min_value=0.5,
+            max_value=100.0,
+            value=float(order[5]),
+            step=0.5
+        )
+
+        separate_clothes = st.checkbox(
+            "Separate white and colored clothes",
+            value=bool(order[12])
+        )
+
+        detergent_options = [
+            "Standard",
+            "Hypoallergenic",
+            "Own Detergent"
+        ]
+
+        detergent_preference = st.selectbox(
+            "Detergent Preference",
+            detergent_options,
+            index=(
+                detergent_options.index(order[13])
+                if order[13] in detergent_options
+                else 0
+            )
+        )
+
+        payment_options = ["Cash", "GCash", "Maya"]
+
+        payment_preference = st.selectbox(
+            "Preferred Payment Method",
+            payment_options,
+            index=(
+                payment_options.index(order[14])
+                if order[14] in payment_options
+                else 0
+            )
+        )
+
+        notes = st.text_area(
+            "Special Care Notes",
+            value=order[8] or ""
+        )
+
+        st.caption(
+            "Your currently selected add-ons will be retained "
+            "when you save your changes."
+        )
+
+        save_col, discard_col = st.columns(2)
+
+        with save_col:
+            submitted = st.form_submit_button(
+                "Save Changes",
+                use_container_width=True,
+                key=f"save_edit_{order_id}"
+            )
+
+        with discard_col:
+            discarded = st.form_submit_button(
+                "Discard Changes",
+                use_container_width=True,
+                key=f"discard_edit_{order_id}"
+            )
+
+    if submitted:
+
+        if not first_name.strip():
+            st.error("Please enter your first name.")
+
+        elif not last_name.strip():
+            st.error("Please enter your last name.")
+
+        elif not contact.strip():
+            st.error("Please enter your contact number.")
+
+        elif not customer_location.strip():
+            st.error("Please enter your location.")
+
+        else:
+
+            customer_name = (
+                f"{last_name.strip()}, {first_name.strip()}"
+            )
+
+            existing_addons = get_addons(order)
+
+            updated = update_order(
+                order_id=order_id,
+                customer_name=customer_name,
+                contact=contact.strip(),
+                service_id=selected_service[0],
+                service_name=selected_service[1],
+                estimated_kg=estimated_weight,
+                notes=notes.strip(),
+                separate_whites_coloreds=separate_clothes,
+                detergent_preference=detergent_preference,
+                payment_preference=payment_preference,
+                customer_location=customer_location.strip(),
+                add_ons=existing_addons
+            )
+
+            if updated:
+                st.session_state[edit_key] = False
+                st.rerun()
+
+            else:
+                st.error(
+                    "This order can no longer be edited."
+                )
+
+    if discarded:
+        st.session_state[edit_key] = False
+        st.rerun()
+
+
+
+@st.dialog("Edit Laundry Order", width="large")
+def show_edit_dialog(order):
+    render_edit_form(order)
+
+
+@st.dialog("Cancel Laundry Order", width="small")
+def show_cancel_dialog(order):
+
+    order_id = order[0]
+    confirm_key = f"confirm_cancel_{order_id}"
+
+    st.markdown("""
+        <div style="
+            background-color: #FDE8E7;
+            padding: 22px;
+            border-radius: 12px;
+            border: 1px solid #E8A09A;
+            margin-bottom: 18px;
+        ">
+            <h3 style="color: #991B1B; margin-top: 0;">
+                Are you sure you want to cancel this order?
+            </h3>
+            <p style="color: #7F1D1D; margin-bottom: 0;">
+                Once cancelled, this order will no longer continue.
+            </p>
+        </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("""
+        <style>
+        [class*="st-key-keep_order_"] button {
+            background-color: #74C476 !important;
+            color: #102A17 !important;
+            border: none !important;
+            font-weight: 700 !important;
+        }
+
+        [class*="st-key-keep_order_"] button:hover {
+            background-color: #74C476 !important;
+            color: #102A17 !important;
+        }
+
+        [class*="st-key-confirm_yes_"] button {
+            background-color: white !important;
+            color: #B42318 !important;
+            border: 1px solid #C0392B !important;
+            font-weight: 600 !important;
+        }
+
+        [class*="st-key-confirm_yes_"] button:hover {
+            background-color: white !important;
+            color: #B42318 !important;
+            border: 1px solid #C0392B !important;
+        }
+        </style>
+    """, unsafe_allow_html=True)
+
+    keep_col, cancel_col = st.columns(2)
+
+    with keep_col:
+        if st.button(
+            "Keep Order",
+            key=f"keep_order_{order_id}",
+            type="primary",
+            use_container_width=True
+        ):
+            st.session_state[confirm_key] = False
+            st.rerun()
+
+    with cancel_col:
+        if st.button(
+            "Yes, Cancel Order",
+            key=f"confirm_yes_{order_id}",
+            type="secondary",
+            use_container_width=True
+        ):
+            cancelled = cancel_order(order_id)
+
+            st.session_state[confirm_key] = False
+
+            if cancelled:
+                st.rerun()
+            else:
+                st.error(
+                    "This order can no longer be cancelled."
+                )
+
+
+
+
+STATUS_STYLES = {
+    "Online Order Submitted": ("#E3F0FB", "#0F4C81"),
+    "Laundry Received": ("#E0F5F2", "#0F5F59"),
+    "Processing": ("#FEF3C7", "#92400E"),
+    "Folding / Pressing": ("#FFE8D1", "#9A3F08"),
+    "Ready for Pickup": ("#DCF5E6", "#14633B"),
+    "Claimed": ("#DCF5E6", "#14633B"),
+    "Cancelled": ("#FDE8E7", "#991B1B"),
+}
+
+
+def load_order_css():
+    st.markdown(
+        """<style>
+.pg-sub {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: -8px 0 20px 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: #10132F;
+}
+.pg-count {
+    background: #168BD2;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 4px 14px;
+    border-radius: 20px;
+}
+
+div[class*="st-key-order_card_"] {
+    background: #FFFFFF !important;
+    border: 1px solid #D5E5EE !important;
+    border-radius: 18px !important;
+    padding: 22px 24px !important;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 14px rgba(16, 19, 47, 0.07);
+    transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+div[class*="st-key-order_card_"]:hover {
+    border-color: #9CCBE8 !important;
+    box-shadow: 0 12px 26px rgba(22, 139, 210, 0.18);
+}
+
+.oc-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+.oc-ref {
+    color: #10132F;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+.oc-date {
+    color: #4B5B70;
+    font-size: 14px;
+    font-weight: 500;
+    margin-top: 2px;
+}
+.oc-badge {
+    display: inline-block;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.oc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    margin-top: 6px;
+}
+.oc-tile {
+    background: #F5FAFD;
+    border: 1px solid #E1EDF4;
+    border-radius: 12px;
+    padding: 12px 14px;
+    min-width: 0;
+}
+.oc-tile.hl {
+    background: #10132F;
+    border-color: #10132F;
+}
+.oc-k {
+    color: #4B5B70;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.oc-v {
+    color: #10132F;
+    font-size: 16px;
+    font-weight: 600;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+}
+.oc-tile.hl .oc-k {
+    color: #BFEAF5;
+}
+.oc-tile.hl .oc-v {
+    color: #FFFFFF;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.oc-label {
+    color: #4B5B70;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin: 16px 0 8px 0;
+}
+.oc-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.oc-chip {
+    background: #EAF5FC;
+    border: 1px solid #BFE0F2;
+    color: #0F4C81;
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.oc-note {
+    background: #FFFBEB;
+    border: 1px solid #F2E2A8;
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: #10132F;
+    font-size: 15px;
+}
+.oc-callout {
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-top: 16px;
+    font-size: 15px;
+    font-weight: 600;
+    border: 1px solid;
+}
+.oc-callout.ok {
+    background: #E8F7EE;
+    border-color: #BFE6CE;
+    color: #14633B;
+}
+.oc-callout.warn {
+    background: #FFF6DD;
+    border-color: #F2DCA0;
+    color: #7A4B07;
+}
+
+.tk {
+    display: flex;
+    padding: 18px 0 14px 0;
+    margin: 14px 0 16px 0;
+    border-top: 1px solid #E3EEF4;
+    border-bottom: 1px solid #E3EEF4;
+}
+.tk-step {
+    flex: 1;
+    position: relative;
+    text-align: center;
+    min-width: 0;
+}
+.tk-step:not(:first-child)::before {
+    content: "";
+    position: absolute;
+    top: 19px;
+    right: 50%;
+    width: 100%;
+    height: 5px;
+    background: #D1D5DB;
+    z-index: 0;
+}
+.tk-step.done:not(:first-child)::before,
+.tk-step.current:not(:first-child)::before {
+    background: #238B57;
+}
+.tk-dot {
+    position: relative;
+    z-index: 1;
+    width: 43px;
+    height: 43px;
+    border-radius: 50%;
+    margin: 0 auto 8px auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 700;
+}
+.tk-step.done .tk-dot {
+    background: #238B57;
+    color: #FFFFFF;
+}
+.tk-step.current .tk-dot {
+    background: #E6AC25;
+    color: #10132F;
+    animation: tkPulse 1.8s ease-out infinite;
+}
+.tk-step.todo .tk-dot {
+    background: #D1D5DB;
+    color: #374151;
+}
+.tk-label {
+    color: #10132F;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    padding: 0 4px;
+    overflow-wrap: anywhere;
+}
+.tk-step.todo .tk-label {
+    color: #4B5B70;
+    font-weight: 600;
+}
+@keyframes tkPulse {
+    0%   { box-shadow: 0 0 0 0 rgba(230, 172, 37, 0.55); }
+    70%  { box-shadow: 0 0 0 11px rgba(230, 172, 37, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(230, 172, 37, 0); }
+}
+@media (max-width: 700px) {
+    .tk-dot { width: 34px; height: 34px; font-size: 15px; }
+    .tk-step:not(:first-child)::before { top: 15px; }
+    .tk-label { font-size: 11px; }
+}
+
+.pay-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin: 6px 0 22px 0;
+}
+.pay-card {
+    border-radius: 16px;
+    padding: 18px 22px;
+    min-height: 118px;
+    color: #FFFFFF;
+    box-shadow: 0 4px 10px rgba(16, 19, 47, 0.18);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    -webkit-font-smoothing: antialiased;
+}
+.pay-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 14px 24px rgba(16, 19, 47, 0.28);
+}
+.pay-card .pk {
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 600;
+}
+.pay-card .pv {
+    color: #FFFFFF;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+}
+.pay-card .pn {
+    color: #FFFFFF;
+    font-size: 13px;
+    margin-top: 6px;
+}
+.pay-howto {
+    background: #EAF5FC;
+    border: 1px solid #BFE0F2;
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    color: #10132F;
+    font-size: 15px;
+}
+.pay-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: #FFFFFF;
+    border: 1px solid #D5E5EE;
+    border-radius: 16px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(16, 19, 47, 0.06);
+    transition: transform 0.25s ease, box-shadow 0.25s ease,
+                border-color 0.25s ease;
+}
+.pay-row:hover {
+    transform: translateY(-2px);
+    border-color: #9CCBE8;
+    box-shadow: 0 10px 22px rgba(22, 139, 210, 0.16);
+}
+.pay-main {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+.pay-ref {
+    color: #10132F;
+    font-size: 17px;
+    font-weight: 700;
+}
+.pay-meta {
+    color: #4B5B70;
+    font-size: 14px;
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+}
+.pay-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+.pay-amt {
+    color: #10132F;
+    font-size: 22px;
+    font-weight: 700;
+}
+.pay-amt.pending {
+    color: #7A4B07;
+    font-size: 15px;
+}
+
+[class*="st-key-edit_icon_"] button,
+[class*="st-key-delete_icon_"] button {
+    transition: transform 0.2s ease;
+}
+[class*="st-key-edit_icon_"] button:hover,
+[class*="st-key-delete_icon_"] button:hover {
+    transform: translateY(-2px);
+}
+</style>""",
+        unsafe_allow_html=True,
+    )
+
+
+def badge_html(text, background, color):
+    return (
+        f'<div class="oc-badge" '
+        f'style="background:{background};color:{color};">'
+        f'{html.escape(str(text))}</div>'
+    )
+
+
+def tile_html(label, value_html, extra_class=""):
+    return (
+        f'<div class="oc-tile {extra_class}">'
+        f'<div class="oc-k">{label}</div>'
+        f'<div class="oc-v">{value_html}</div>'
+        f'</div>'
+    )
+
+
+def render_order_card(order, show_actions=False):
+
+    order_id = order[0]
+    customer_name = order[1]
+    contact = order[2]
+    service_name = order[4]
+    estimated_kg = order[5]
+    actual_kg = order[6]
+    total_amount = order[7]
+    notes = order[8]
+    created_at = order[9]
+    status = order[10]
+    payment_status = order[11]
+
+    payment_method = (
+        order[14] if len(order) > 14 else None
+    ) or "Not specified"
+
+    customer_location = (
+        order[15] if len(order) > 15 else ""
+    ) or ""
+
+    addons = get_addons(order)
+
+    can_manage = (
+        show_actions
+        and status == "Online Order Submitted"
+        and payment_status != "Paid"
+    )
+
+    edit_key = f"edit_order_{order_id}"
+    confirm_key = f"confirm_cancel_{order_id}"
+
+    status_background, status_color = STATUS_STYLES.get(
+        status, ("#E5E7EB", "#374151")
+    )
+
+    header_html = (
+        '<div class="oc-top"><div>'
+        f'<div class="oc-ref">Order IWYWH-{order_id:04d}</div>'
+        f'<div class="oc-date">Submitted: {html.escape(str(created_at))}</div>'
+        '</div>'
+        f'{badge_html(status, status_background, status_color)}'
+        '</div>'
+    )
+
+    with st.container(key=f"order_card_{order_id}", border=True):
+
+        if can_manage:
+
+            header_col, actions_col = st.columns(
+                [8, 2],
+                vertical_alignment="center",
+                gap="small"
+            )
+
+            with header_col:
+                st.markdown(header_html, unsafe_allow_html=True)
+
+            with actions_col:
+                with st.container(
+                    horizontal=True,
+                    horizontal_alignment="right",
+                    gap=0
+                ):
+
+                    if st.button(
+                        "",
+                        icon=":material/edit:",
+                        help="Edit Order",
+                        key=f"edit_icon_{order_id}"
+                    ):
+                        st.session_state[edit_key] = "open"
+                        st.session_state[confirm_key] = "closed"
+                        st.rerun()
+
+                    if st.button(
+                        "",
+                        icon=":material/delete:",
+                        help="Cancel Order",
+                        key=f"delete_icon_{order_id}"
+                    ):
+                        st.session_state[confirm_key] = "open"
+                        st.session_state[edit_key] = "closed"
+                        st.rerun()
+
+        else:
+            st.markdown(header_html, unsafe_allow_html=True)
+
+        if show_actions:
+            render_progress_tracker(order)
+
+        payment_background, payment_color = (
+            ("#DCF5E6", "#14633B")
+            if payment_status == "Paid"
+            else ("#FEF3C7", "#92400E")
+        )
+
+        actual_text = (
+            f"{actual_kg:.1f} kg"
+            if actual_kg is not None
+            else "Not yet weighed"
+        )
+
+        amount_text = (
+            f"₱{total_amount:,.2f}"
+            if total_amount is not None
+            else "To be confirmed"
+        )
+
+        details = (
+            '<div class="oc-grid">'
+            + tile_html("Customer", html.escape(str(customer_name)))
+            + tile_html(
+                "Contact Number", html.escape(str(contact or "Not provided"))
+            )
+            + tile_html(
+                "Location",
+                html.escape(str(customer_location or "Not provided"))
+            )
+            + tile_html("Service", html.escape(str(service_name)))
+            + tile_html("Estimated Weight", f"{estimated_kg:.1f} kg")
+            + tile_html("Actual Weight", actual_text)
+            + tile_html("Payment Method", html.escape(str(payment_method)))
+            + tile_html(
+                "Payment Status",
+                badge_html(payment_status, payment_background, payment_color)
+            )
+            + tile_html("Final Amount", amount_text, "hl")
+            + '</div>'
+        )
+
+        if addons:
+
+            chips = ""
+
+            for addon in addons:
+
+                addon_total = (
+                    float(addon.get("price", 0)) *
+                    int(addon.get("quantity", 1))
+                )
+
+                chips += (
+                    '<div class="oc-chip">'
+                    f'{html.escape(str(addon.get("name", "Add-on")))}'
+                    f' · ₱{addon_total:,.2f}</div>'
+                )
+
+            details += (
+                '<div class="oc-label">Selected Add-ons</div>'
+                f'<div class="oc-chips">{chips}</div>'
+            )
+
+        if notes:
+            details += (
+                '<div class="oc-label">Special Instructions</div>'
+                f'<div class="oc-note">{html.escape(str(notes))}</div>'
+            )
+
+        if status == "Ready for Pickup":
+            details += (
+                '<div class="oc-callout ok">'
+                'Your laundry is ready for pickup.</div>'
+            )
+
+        elif status == "Claimed":
+            details += (
+                '<div class="oc-callout ok">'
+                'Your laundry order is completed.</div>'
+            )
+
+        elif status == "Online Order Submitted":
+            details += (
+                '<div class="oc-callout warn">'
+                'Please bring your laundry to the shop '
+                'and present your order reference.</div>'
+            )
+
+        st.markdown(details, unsafe_allow_html=True)
+
+        if can_manage and st.session_state.get(edit_key) == "open":
+            show_edit_dialog(order)
+
+        elif can_manage and st.session_state.get(confirm_key) == "open":
+            show_cancel_dialog(order)
+
+
+
+def column_value(order, index, default=None):
+    """Safely read a column from an order row."""
+
+    if len(order) > index and order[index] is not None:
+        return order[index]
+
+    return default
+
+
+def payment_row_html(order):
+
+    order_id = order[0]
+    service_name = html.escape(str(order[4]))
+    estimated_kg = order[5]
+    actual_kg = order[6]
+    total_amount = order[7]
+    created_at = html.escape(str(order[9]))
+    order_status = html.escape(str(order[10]))
+    is_paid = order[11] == "Paid"
+
+    if actual_kg is not None:
+        weight_text = f"{float(actual_kg):.1f} kg"
+    else:
+        weight_text = f"{float(estimated_kg):.1f} kg (estimated)"
+
+    if is_paid:
+
+        method = html.escape(
+            str(column_value(order, 18) or column_value(order, 14, "Not recorded"))
+        )
+        paid_at = html.escape(str(column_value(order, 21, "Not available")))
+        received = float(column_value(order, 19, 0) or 0)
+        change = float(column_value(order, 20, 0) or 0)
+
+        meta = (
+            f'<div class="pay-meta">{service_name} · {weight_text}</div>'
+            f'<div class="pay-meta">Paid on {paid_at} · {method}'
+            f' · Received ₱{received:,.2f} · Change ₱{change:,.2f}</div>'
+        )
+
+        badge = badge_html("Paid", "#DCF5E6", "#14633B")
+
+    else:
+
+        method = html.escape(
+            str(column_value(order, 14, "Not specified"))
+        )
+
+        meta = (
+            f'<div class="pay-meta">{service_name} · {weight_text}</div>'
+            f'<div class="pay-meta">Submitted {created_at} · '
+            f'Order status: {order_status} · Preferred: {method}</div>'
+        )
+
+        badge = badge_html("Unpaid", "#FEF3C7", "#92400E")
+
+    if total_amount is not None:
+        amount = f'<div class="pay-amt">₱{float(total_amount):,.2f}</div>'
+    else:
+        amount = (
+            '<div class="pay-amt pending">'
+            'Final price to be confirmed</div>'
+        )
+
+    return (
+        '<div class="pay-row">'
+        '<div class="pay-main">'
+        f'<div class="pay-ref">Order IWYWH-{order_id:04d}</div>'
+        f'{meta}'
+        '</div>'
+        f'<div class="pay-side">{amount}{badge}</div>'
+        '</div>'
+    )
+
+
+def render_payment_page(orders):
+
+    st.title("Payment")
+
+    st.markdown(
+        '<div class="pg-sub">'
+        '<div>See your balance and the payment status of your orders.</div>'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    payment_orders = [
+        order for order in orders
+        if order[10] != "Cancelled"
+    ]
+
+    if not payment_orders:
+        st.info("No payment records available yet.")
+        return
+
+    paid_orders = [o for o in payment_orders if o[11] == "Paid"]
+    unpaid_orders = [o for o in payment_orders if o[11] != "Paid"]
+
+    total_paid = sum(float(o[7] or 0) for o in paid_orders)
+    balance = sum(float(o[7] or 0) for o in unpaid_orders)
+    awaiting_price = sum(1 for o in unpaid_orders if o[7] is None)
+
+    if awaiting_price:
+        balance_note = f"{awaiting_price} order(s) waiting for the final price"
+    elif unpaid_orders:
+        balance_note = "Pay at the shop"
+    else:
+        balance_note = "You are all paid up"
+
+    st.markdown(
+        '<div class="pay-grid">'
+        '<div class="pay-card" '
+        'style="background: linear-gradient(135deg, #B42318, #D92D20);">'
+        '<div class="pk">Balance to Pay</div>'
+        f'<div class="pv">₱{balance:,.2f}</div>'
+        f'<div class="pn">{balance_note}</div></div>'
+        '<div class="pay-card" '
+        'style="background: linear-gradient(135deg, #187A41, #2A9D5C);">'
+        '<div class="pk">Total Paid</div>'
+        f'<div class="pv">₱{total_paid:,.2f}</div>'
+        f'<div class="pn">{len(paid_orders)} paid order(s)</div></div>'
+        '<div class="pay-card" '
+        'style="background: linear-gradient(135deg, #B94F06, #D9690F);">'
+        '<div class="pk">Unpaid Orders</div>'
+        f'<div class="pv">{len(unpaid_orders)}</div>'
+        '<div class="pn">Waiting for payment</div></div>'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="pay-howto">Payments are made at the shop after staff '
+        'weighs your laundry and confirms the final price.</div>',
+        unsafe_allow_html=True
+    )
+
+    unpaid_tab, paid_tab = st.tabs([
+        f"Unpaid ({len(unpaid_orders)})",
+        f"Paid ({len(paid_orders)})"
+    ])
+
+    with unpaid_tab:
+
+        if unpaid_orders:
+            st.markdown(
+                "".join(payment_row_html(o) for o in unpaid_orders),
+                unsafe_allow_html=True
+            )
+        else:
+            st.success("You have no unpaid orders.")
+
+    with paid_tab:
+
+        if paid_orders:
+            st.markdown(
+                "".join(payment_row_html(o) for o in paid_orders),
+                unsafe_allow_html=True
+            )
+        else:
+            st.info("No completed payments yet.")
+
+
+def render(page="Active Orders"):
+
+    load_order_css()
 
     orders = get_orders()
 
-    unpaid_orders = [
-        order for order in orders
-        if order[10] == "Laundry Received"
-        and order[11] == "Unpaid"
-    ]
+    if page == "Active Orders":
 
-    paid_orders = [
-        order for order in orders
-        if order[11] == "Paid"
-    ]
+        active_orders = [
+            order for order in orders
+            if order[10] not in ["Claimed", "Cancelled"]
+        ]
 
-    total_paid = sum(
-        float(order[7] or 0)
-        for order in paid_orders
-    )
+        st.title("Active Orders")
 
-    pending_amount = sum(
-        float(order[7] or 0)
-        for order in unpaid_orders
-    )
+        st.markdown(
+            '<div class="pg-sub">'
+            '<div>Track the progress of your laundry orders.</div>'
+            f'<div class="pg-count">{len(active_orders)} active</div>'
+            '</div>',
+            unsafe_allow_html=True
+        )
 
-    payment_cards = [
-        {
-            "title": "Total Payments",
-            "value": f"₱{total_paid:,.2f}",
-            "icon": "hand.png",
-            "color": "#6baed6"
-        },
-        {
-            "title": "Paid Orders",
-            "value": str(len(paid_orders)),
-            "icon": "bill.png",
-            "color": "#74c476"
-        },
-        {
-            "title": "Unpaid Orders",
-            "value": str(len(unpaid_orders)),
-            "icon": "warning-sign.png",
-            "color": "#fdae6b"
-        },
-        {
-            "title": "Pending Amount",
-            "value": f"₱{pending_amount:,.2f}",
-            "icon": "file.png",
-            "color": "#ef3b2c"
-        }
-    ]
+        if not active_orders:
+            st.info("There are no active orders at the moment.")
+            return
 
-        # PAYMENT SUMMARY CARDS
-    columns = st.columns(4)
+        for order in active_orders:
+            render_order_card(order, show_actions=True)
 
-    for index, card in enumerate(payment_cards):
+    elif page == "Payment":
 
-        icon = get_icon(card["icon"])
-
-        with columns[index]:
-
-            html = f"""
-<div style="
-    background-color: {card['color']};
-    border-radius: 14px;
-    padding: 20px;
-    min-height: 145px;
-    color: white;
-">
-    <div style="
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    ">
-        <span style="
-            font-size: 20px;
-            font-weight: 700;
-            color: white;
-        ">
-            {card['title']}
-        </span>
-
-        <img src="{icon}" style="
-            width: 45px;
-            height: 45px;
-            object-fit: contain;
-            filter: brightness(0) invert(1);
-        ">
-    </div>
-
-    <div style="
-        font-size: 25px;
-        font-weight: 700;
-        margin-top: 20px;
-        color: white;
-    ">
-        {card['value']}
-    </div>
-</div>
-"""
-
-            st.html(html)
+        render_payment_page(orders)
 
 
-    # UNPAID ORDERS
-    st.subheader("Unpaid Orders")
+    elif page == "Today's Order":
 
-    if not unpaid_orders:
+        today = date.today()
+        today_string = today.strftime("%Y-%m-%d")
 
-        st.info("There are no unpaid orders awaiting payment.")
+        todays_orders = [
+            order for order in orders
+            if str(order[9]).startswith(today_string)
+            and order[10] != "Cancelled"
+        ]
 
-    else:
+        todays_orders.sort(
+            key=lambda order: str(order[9])
+        )
 
-        for order in unpaid_orders:
+        queue_rows = []
+
+        for index, order in enumerate(todays_orders, start=1):
 
             order_id = order[0]
-            customer_name = order[1]
-            service_name = order[4]
-            actual_kg = float(order[6] or 0)
-            total_amount = float(order[7] or 0)
+            service_name = html.escape(str(order[4]))
+            estimated_kg = float(order[5] or 0)
 
-            with st.container(border=True):
+            try:
+                submitted_time = datetime.strptime(
+                    str(order[9]),
+                    "%Y-%m-%d %I:%M %p"
+                ).strftime("%I:%M %p")
 
-                st.markdown(
-                    f"### FF-{order_id:04d} — {customer_name}"
-                )
+            except ValueError:
+                submitted_time = str(order[9])
 
-                col1, col2 = st.columns(2)
+            order_reference = f"IWYWH-{int(order_id):04d}"
 
-                with col1:
-                    st.write(f"**Service:** {service_name}")
-                    st.write(f"**Actual Weight:** {actual_kg:.1f} kg")
+            queue_rows.append(f"""
+                <div class="queue-row">
 
-                with col2:
-                    st.write("**Payment Status:** Unpaid")
-                    st.markdown(f"### ₱{total_amount:,.2f}")
+                    <div class="queue-details">
 
-                payment_key = f"payment_form_{order_id}"
+                        <div class="queue-top">
+                            <span class="queue-number">
+                                {index:02d}
+                            </span>
 
-                if st.button(
-                    "Record Payment",
-                    key=f"open_{order_id}",
-                    use_container_width=True
-                ):
-                    st.session_state[payment_key] = True
+                            <span class="queue-reference">
+                                {order_reference}
+                            </span>
+                        </div>
 
-                if st.session_state.get(payment_key, False):
+                        <div class="queue-service">
+                            {service_name} · {estimated_kg:.1f} kg
+                        </div>
 
-                    st.divider()
-                    st.markdown("#### Record Customer Payment")
+                    </div>
 
-                    with st.form(key=f"form_{order_id}"):
+                    <div class="queue-time">
+                        {html.escape(submitted_time)}
+                    </div>
 
-                        payment_method = st.selectbox(
-                            "Payment Method",
-                            ["Cash", "GCash", "Maya"],
-                            key=f"method_{order_id}"
-                        )
+                </div>
+            """)
 
-                        amount_received = st.number_input(
-                            "Amount Received (₱)",
-                            min_value=0.0,
-                            value=total_amount,
-                            step=10.0,
-                            key=f"amount_{order_id}"
-                        )
+        if not todays_orders:
+            st.info("There are no laundry orders submitted today.")
 
-                        change = max(
-                            0,
-                            amount_received - total_amount
-                        )
+        else:
 
-                        st.markdown(
-                            f"**Total Amount:** ₱{total_amount:,.2f}"
-                        )
+            queue_html = f"""
+            <style>
 
-                        st.markdown(
-                            f"**Change:** ₱{change:,.2f}"
-                        )
+                .queue-card {{
+                    background: #FFFFFF;
+                    border: 1px solid #C8E5DF;
+                    border-radius: 22px;
+                    overflow: hidden;
+                    margin-top: 10px;
+                }}
 
-                        submitted = st.form_submit_button(
-                            "Confirm Payment",
-                            type="primary",
-                            use_container_width=True
-                        )
+                .queue-header {{
+                    background: #E2F0E5;
+                    padding: 24px 28px;
+                    border-bottom: 1px solid #C8E5DF;
+                }}
 
-                        if submitted:
+                .queue-title {{
+                    color: #10132F;
+                    font-size: 23px;
+                    font-weight: 700;
+                }}
 
-                            if amount_received < total_amount:
+                .queue-count {{
+                    color: #10132F;
+                    font-size: 16px;
+                    font-weight: 700;
+                    margin-top: 5px;
+                }}
 
-                                st.error(
-                                    "Amount received is insufficient."
-                                )
+                .queue-row {{
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 15px;
+                    padding: 19px 28px;
+                    border-bottom: 1px solid #E2EFEB;
+                }}
 
-                            else:
+                .queue-row:last-child {{
+                    border-bottom: none;
+                }}
 
-                                success = record_payment(
-                                    order_id,
-                                    payment_method,
-                                    amount_received
-                                )
+                .queue-top {{
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                }}
 
-                                if success:
+                .queue-number {{
+                    background: #E2F0E5;
+                    color: #238B57;
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 50%;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 13px;
+                    font-weight: 700;
+                }}
 
-                                    st.session_state[payment_key] = False
+                .queue-reference {{
+                    color: #10132F;
+                    font-size: 16px;
+                    font-weight: 700;
+                }}
 
-                                    st.success(
-                                        f"Payment for FF-{order_id:04d} recorded successfully!"
-                                    )
+                .queue-service {{
+                    color: #52645F;
+                    font-size: 14px;
+                    margin: 8px 0 0 42px;
+                }}
 
-                                    st.rerun()
+                .queue-status {{
+                    color: #238B57;
+                    font-size: 13px;
+                    font-weight: 700;
+                    margin: 5px 0 0 42px;
+                }}
 
-                                else:
+                .queue-time {{
+                    background: #EAF4F2;
+                    color: #176B70;
+                    padding: 9px 15px;
+                    border-radius: 25px;
+                    font-size: 14px;
+                    font-weight: 600;
+                    white-space: nowrap;
+                }}
 
-                                    st.error(
-                                        "Payment could not be recorded. Please refresh and try again."
-                                    )
+                .queue-footer {{
+                    background: #EAF4F2;
+                    padding: 16px 28px;
+                    color: #176B70;
+                    font-size: 13px;
+                }}
 
-    st.divider()
+                @media (max-width: 600px) {{
+                    .queue-row {{
+                        padding: 16px;
+                    }}
 
-    # PAYMENT HISTORY
-    st.subheader("Payment History")
+                    .queue-header {{
+                        padding: 20px;
+                    }}
 
-    if not paid_orders:
+                    .queue-time {{
+                        font-size: 12px;
+                        padding: 7px 10px;
+                    }}
+                }}
 
-        st.info("No completed payments yet.")
+            </style>
 
-    else:
+            <div class="queue-card">
 
-        for order in paid_orders:
+                <div class="queue-header">
 
-            with st.container(border=True):
+                    <div class="queue-title">
+                        Today's Laundry Queue
+                    </div>
 
-                st.markdown(
-                    f"**FF-{order[0]:04d} — {order[1]}**"
-                )
+                    <div class="queue-count">
+                        {len(todays_orders)} order(s) submitted today,
+                        {today.strftime('%A, %B')} {today.day}
+                    </div>
 
-                col1, col2 = st.columns(2)
+                </div>
 
-                with col1:
+                {''.join(queue_rows)}
 
-                    st.write(f"Service: {order[4]}")
-                    st.write(
-                        f"Payment Method: {order[18] or 'Not recorded'}"
-                    )
+                <div class="queue-footer">
+                    Confirmed pickups only
+                </div>
 
-                with col2:
+            </div>
+            """
 
-                    st.markdown(
-                        f"### ₱{(order[7] or 0):,.2f}"
-                    )
-
-                    st.success("Paid")
-
-                st.caption(
-                    f"Payment Date: {order[21] or 'Not available'}"
-                )
+            st.html(queue_html)
