@@ -1,6 +1,6 @@
 import streamlit as st
 
-from database import get_orders, get_services, receive_laundry
+from database import get_orders, get_all_services, receive_laundry
 import ui_kit as ui
 
 
@@ -97,7 +97,7 @@ def render():
             service_price = next(
                 (
                     service[3]
-                    for service in get_services()
+                    for service in get_all_services()
                     if service[0] == selected_order[3]
                 ),
                 None
