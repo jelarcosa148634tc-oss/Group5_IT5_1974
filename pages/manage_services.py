@@ -7,70 +7,88 @@ from database import (
     update_service,
     deactivate_service
 )
+import ui_kit as ui
 
 
 def render():
 
-    st.title("🧼 Manage Laundry Services")
+    ui.load_ui_css("admin")
 
-    st.write(
-        "Add, edit, and manage the laundry services "
-        "offered by FreshFold."
+    st.markdown(
+        """<style>
+[class*="st-key-deactivate_"] button {
+    border-color: #D92D20 !important;
+}
+[class*="st-key-deactivate_"] button p {
+    color: #B42318 !important;
+}
+[class*="st-key-deactivate_"] button:hover {
+    background-color: #FDE8E7 !important;
+}
+</style>""",
+        unsafe_allow_html=True
     )
 
     services = get_all_services()
 
-    # ADD NEW SERVICE
-    st.subheader("➕ Add New Service")
+    ui.page_header(
+        "Manage Laundry Services",
+        "Add, edit, and manage the laundry services offered by "
+        "I WISH YOU WASH HERE.",
+        pill=f"{len(services)} services"
+    )
 
-    with st.form("add_service_form"):
+    with st.container(key="kc_add_service"):
 
-        service_name = st.text_input("Service Name")
+        ui.section_title("Add New Service")
 
-        description = st.text_area("Service Description")
+        with st.form("add_service_form"):
 
-        price = st.number_input(
-            "Price per Kilogram (₱)",
-            min_value=1.0,
-            value=55.0,
-            step=5.0
-        )
+            service_name = st.text_input("Service Name")
 
-        submitted = st.form_submit_button(
-            "Add Service",
-            type="primary",
-            use_container_width=True
-        )
+            description = st.text_area("Service Description")
 
-    if submitted:
+            price = st.number_input(
+                "Price per Kilogram (₱)",
+                min_value=1.0,
+                value=55.0,
+                step=5.0
+            )
 
-        if not service_name.strip():
-            st.error("Please enter a service name.")
+            submitted = st.form_submit_button(
+                "Add Service",
+                type="primary",
+                use_container_width=True
+            )
 
-        else:
-            try:
-                add_service(
-                    service_name.strip(),
-                    description.strip(),
-                    price
-                )
+        if submitted:
 
-                st.success("New laundry service added!")
-                st.rerun()
+            if not service_name.strip():
+                st.error("Please enter a service name.")
 
-            except sqlite3.IntegrityError:
-                st.error("A service with this name already exists.")
+            else:
+                try:
+                    add_service(
+                        service_name.strip(),
+                        description.strip(),
+                        price
+                    )
 
-    st.divider()
+                    st.success("New laundry service added!")
+                    st.rerun()
 
-    # EXISTING SERVICES
-    st.subheader("📋 Existing Services")
+                except sqlite3.IntegrityError:
+                    st.error("A service with this name already exists.")
+
+    ui.section_title("Existing Services", len(services))
 
     if not services:
         st.info("No services have been added yet.")
         return
 
-    for service in services:
+    columns = st.columns(2, gap="large")
+
+    for index, service in enumerate(services):
 
         service_id = service[0]
         name = service[1]
@@ -78,78 +96,83 @@ def render():
         service_price = service[3]
         active = service[4]
 
-        with st.container(border=True):
+        with columns[index % 2]:
 
-            col1, col2 = st.columns([3, 1])
+            with st.container(key=f"kc_service_{service_id}"):
 
-            with col1:
-                st.markdown(f"### {name}")
-                st.write(description or "No description")
-                st.write(f"**₱{service_price:,.2f} per kg**")
+                status_badge = (
+                    ui.badge("Active", "#DCF5E6", "#14633B")
+                    if active
+                    else ui.badge("Inactive", "#FEF3C7", "#92400E")
+                )
 
-            with col2:
+                st.markdown(
+                    '<div class="k-top"><div>'
+                    f'<div class="k-ref">{ui.esc(name)}</div>'
+                    f'<div class="k-date">'
+                    f'{ui.esc(description or "No description")}</div>'
+                    '</div><div class="k-side">'
+                    f'<div class="k-amount">{ui.peso(service_price)} / kg</div>'
+                    f'{status_badge}</div></div>',
+                    unsafe_allow_html=True
+                )
+
+                with st.expander("Edit Service"):
+
+                    with st.form(f"edit_service_{service_id}"):
+
+                        new_name = st.text_input(
+                            "Service Name",
+                            value=name
+                        )
+
+                        new_description = st.text_area(
+                            "Description",
+                            value=description or ""
+                        )
+
+                        new_price = st.number_input(
+                            "Price per Kilogram (₱)",
+                            min_value=1.0,
+                            value=float(service_price),
+                            step=5.0
+                        )
+
+                        update_button = st.form_submit_button(
+                            "Save Changes"
+                        )
+
+                    if update_button:
+
+                        if not new_name.strip():
+                            st.error("Service name cannot be empty.")
+
+                        else:
+                            try:
+                                update_service(
+                                    service_id,
+                                    new_name.strip(),
+                                    new_description.strip(),
+                                    new_price
+                                )
+
+                                st.success("Service updated!")
+                                st.rerun()
+
+                            except sqlite3.IntegrityError:
+                                st.error(
+                                    "Another service already uses that name."
+                                )
+
                 if active:
-                    st.success("Active")
-                else:
-                    st.warning("Inactive")
 
-            # EDIT SERVICE
-            with st.expander("Edit Service"):
+                    if st.button(
+                        "Deactivate Service",
+                        key=f"deactivate_{service_id}",
+                        use_container_width=True
+                    ):
 
-                with st.form(f"edit_service_{service_id}"):
+                        deactivate_service(service_id)
 
-                    new_name = st.text_input(
-                        "Service Name",
-                        value=name
-                    )
-
-                    new_description = st.text_area(
-                        "Description",
-                        value=description or ""
-                    )
-
-                    new_price = st.number_input(
-                        "Price per Kilogram (₱)",
-                        min_value=1.0,
-                        value=float(service_price),
-                        step=5.0
-                    )
-
-                    update_button = st.form_submit_button(
-                        "Save Changes"
-                    )
-
-                if update_button:
-
-                    if not new_name.strip():
-                        st.error("Service name cannot be empty.")
-
-                    else:
-                        try:
-                            update_service(
-                                service_id,
-                                new_name.strip(),
-                                new_description.strip(),
-                                new_price
-                            )
-
-                            st.success("Service updated!")
-                            st.rerun()
-
-                        except sqlite3.IntegrityError:
-                            st.error(
-                                "Another service already uses that name."
-                            )
-
-            # DEACTIVATE SERVICE
-            if active:
-
-                if st.button(
-                    "Deactivate Service",
-                    key=f"deactivate_{service_id}"
-                ):
-
-                    deactivate_service(service_id)
-
-                    st.success("Service deactivated.")
-                    st.rerun()
+                        st.success("Service deactivated.")
+                        st.rerun()
