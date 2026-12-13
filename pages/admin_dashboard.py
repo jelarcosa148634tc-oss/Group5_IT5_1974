@@ -79,23 +79,6 @@ def day_label(day):
     return f"{day:%A, %B} {day.day}, {day.year}"
 
 
-def revenue_day(order):
-    """Day a payment was recorded; falls back to the order day."""
-
-    from datetime import datetime
-
-    text = str(order[21]) if len(order) > 21 and order[21] else ""
-
-    for fmt, size in (("%Y-%m-%d %I:%M %p", None), ("%Y-%m-%d", 10)):
-        try:
-            value = text if size is None else text[:size]
-            return datetime.strptime(value, fmt).date()
-        except ValueError:
-            continue
-
-    return order_date(order)
-
-
 def time_text(order):
     text = str(order[9])
     return text[11:] if len(text) > 11 else text
@@ -108,6 +91,7 @@ def render():
 
     orders = get_orders()
     services = get_services()
+
     total_orders = len(orders)
 
     total_customers = len(set(
@@ -132,7 +116,7 @@ def render():
         "Admin Dashboard",
         "Welcome to the I WISH YOU WASH HERE administration panel. "
         "Monitor your laundry shop operations.",
-        # pill=f"{total_orders} total orders"
+        pill=f"{total_orders} total orders"
     )
 
     ui.section_title("Business Overview")
@@ -172,10 +156,9 @@ def render():
 
     days = {today}
     for order in orders:
-        for day in (order_date(order),
-                    revenue_day(order) if order[11] == "Paid" else None):
-            if day:
-                days.add(day)
+        day = order_date(order)
+        if day:
+            days.add(day)
 
     day_options = sorted(days, reverse=True)
 
@@ -227,8 +210,7 @@ def render():
     with left_col:
 
         paid_that_day = [
-            o for o in orders
-            if o[11] == "Paid" and revenue_day(o) == selected_day
+            o for o in day_orders if o[11] == "Paid"
         ]
         day_revenue = sum((o[7] or 0) for o in paid_that_day)
 
@@ -241,7 +223,7 @@ def render():
             st.markdown(
                 '<div class="rv-title">Total Recorded Revenue</div>'
                 f'<div class="rv-value">{ui.peso(day_revenue)}</div>'
-                f'<div class="rv-note">Paid {when} · '
+                f'<div class="rv-note">From orders submitted {when} · '
                 f'{len(paid_that_day)} paid order(s)</div>'
                 '<div class="rv-note" style="margin-top:8px;font-size:14px;">'
                 f'All-time total: {ui.peso(total_revenue)}</div>',
