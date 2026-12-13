@@ -383,7 +383,6 @@ STATUS_STYLES = {
 def load_order_css():
     st.markdown(
         """<style>
-/* ---------- Page header ---------- */
 .pg-sub {
     display: flex;
     align-items: center;
@@ -403,7 +402,6 @@ def load_order_css():
     border-radius: 20px;
 }
 
-/* ---------- Order card (overrides the green card in styles.py) ---------- */
 div[class*="st-key-order_card_"] {
     background: #FFFFFF !important;
     border: 1px solid #D5E5EE !important;
@@ -445,7 +443,6 @@ div[class*="st-key-order_card_"]:hover {
     white-space: nowrap;
 }
 
-/* ---------- Details grid ---------- */
 .oc-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -535,7 +532,6 @@ div[class*="st-key-order_card_"]:hover {
     color: #7A4B07;
 }
 
-/* ---------- Progress tracker ---------- */
 .tk {
     display: flex;
     padding: 18px 0 14px 0;
@@ -612,7 +608,6 @@ div[class*="st-key-order_card_"]:hover {
     .tk-label { font-size: 11px; }
 }
 
-/* ---------- Payment page ---------- */
 .pay-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -710,7 +705,6 @@ div[class*="st-key-order_card_"]:hover {
     font-size: 15px;
 }
 
-/* ---------- Edit / cancel icon buttons (colors come from styles.py) ---------- */
 [class*="st-key-edit_icon_"] button,
 [class*="st-key-delete_icon_"] button {
     transition: transform 0.2s ease;
@@ -1066,12 +1060,63 @@ def render_payment_page(orders):
         unsafe_allow_html=True
     )
 
-    unpaid_tab, paid_tab = st.tabs([
-        f"Unpaid ({len(unpaid_orders)})",
-        f"Paid ({len(paid_orders)})"
-    ])
+    st.markdown(
+        """<style>
+[class*="st-key-paytab_"] button {
+    height: 52px !important;
+    border-radius: 12px !important;
+    border: 2px solid #10132F !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 2px 6px rgba(16, 19, 47, 0.10) !important;
+    transition: all 0.18s ease !important;
+}
+[class*="st-key-paytab_"] button p {
+    color: #10132F !important;
+    font-size: 17px !important;
+    font-weight: 800 !important;
+}
+[class*="st-key-paytab_"] button:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 14px rgba(16, 19, 47, 0.22) !important;
+}
+[class*="st-key-paytab_"] button[kind="primary"] {
+    background: #10132F !important;
+}
+[class*="st-key-paytab_"] button[kind="primary"] p {
+    color: #FFFFFF !important;
+}
+</style>""",
+        unsafe_allow_html=True
+    )
 
-    with unpaid_tab:
+    if st.session_state.get("payment_view") not in ("unpaid", "paid"):
+        st.session_state["payment_view"] = "unpaid"
+
+    def pick_view(view):
+        st.session_state["payment_view"] = view
+
+    unpaid_col, paid_col = st.columns(2, gap="small")
+
+    for column, view, label in (
+        (unpaid_col, "unpaid", f"Unpaid ({len(unpaid_orders)})"),
+        (paid_col, "paid", f"Paid ({len(paid_orders)})"),
+    ):
+        with column:
+            with st.container(key=f"paytab_{view}"):
+                st.button(
+                    label,
+                    key=f"paytab_btn_{view}",
+                    on_click=pick_view,
+                    args=(view,),
+                    use_container_width=True,
+                    type=(
+                        "primary"
+                        if st.session_state["payment_view"] == view
+                        else "secondary"
+                    )
+                )
+
+    if st.session_state["payment_view"] == "unpaid":
 
         if unpaid_orders:
             st.markdown(
@@ -1081,7 +1126,7 @@ def render_payment_page(orders):
         else:
             st.success("You have no unpaid orders.")
 
-    with paid_tab:
+    else:
 
         if paid_orders:
             st.markdown(

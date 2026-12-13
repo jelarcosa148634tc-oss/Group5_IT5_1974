@@ -16,7 +16,7 @@ def render():
     ui.page_header(
         "Staff Dashboard",
         "Monitor incoming laundry orders and shop operations.",
-        pill=f"{len(orders)} total orders"
+        # pill=f"{len(orders)} total orders"
     )
 
     ui.section_title("Order Overview")
