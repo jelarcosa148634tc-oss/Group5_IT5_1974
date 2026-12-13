@@ -22,7 +22,6 @@ def render():
         "Track and update the progress of customer laundry orders."
     )
 
-    # Message left by the previous run (the page reloads after a save)
     flash = st.session_state.pop("status_flash", None)
 
     if flash:
@@ -48,14 +47,22 @@ def render():
 
         ui.section_title("Select an Order", len(active_orders))
 
-        selected_order = st.selectbox(
+        orders_by_id = {order[0]: order for order in active_orders}
+
+        if st.session_state.get("update_status_order") not in orders_by_id:
+            st.session_state.pop("update_status_order", None)
+
+        selected_id = st.selectbox(
             "Customer Order",
-            active_orders,
-            format_func=lambda order: (
-                f"{ui.ref(order[0])} | "
-                f"{order[1]} | {order[10]}"
-            )
+            list(orders_by_id.keys()),
+            format_func=lambda oid: (
+                f"{ui.ref(oid)} | "
+                f"{orders_by_id[oid][1]} | {orders_by_id[oid][10]}"
+            ),
+            key="update_status_order"
         )
+
+        selected_order = orders_by_id[selected_id]
 
     order_id = selected_order[0]
     current_status = selected_order[10]
@@ -77,18 +84,39 @@ def render():
             else 0
         )
 
-        st.markdown(
-            ui.stepper(STAGES, current_index)
-            + ui.tiles([
-                ("Order Reference", ui.ref(order_id)),
-                ("Customer Name", ui.esc(selected_order[1])),
-                ("Service", ui.esc(selected_order[4])),
-                ("Current Laundry Status", ui.status_badge(current_status)),
-                ("Actual Weight", actual_text),
-                ("Payment Status", ui.payment_badge(payment_status)),
-            ]),
-            unsafe_allow_html=True
+        def field(index, default=None):
+            if len(selected_order) > index and selected_order[index] not in (None, ""):
+                return selected_order[index]
+            return default
+
+        amount = field(7)
+        final_amount = (
+            ui.peso(amount) if amount is not None else "Not yet computed"
         )
+
+        info = ui.stepper(STAGES, current_index) + ui.tiles([
+            ("Order Reference", ui.ref(order_id)),
+            ("Customer Name", ui.esc(selected_order[1])),
+            ("Contact", ui.esc(field(2, "Not provided"))),
+            ("Location", ui.esc(field(15, "Not provided"))),
+            ("Service", ui.esc(selected_order[4])),
+            ("Estimated Weight", f"{float(selected_order[5]):.1f} kg"),
+            ("Actual Weight", actual_text),
+            ("Detergent", ui.esc(field(13, "Standard"))),
+            ("Separate Whites / Colors",
+             "Yes" if field(12) else "No"),
+            ("Preferred Payment", ui.esc(field(14, "Not specified"))),
+            ("Current Laundry Status", ui.status_badge(current_status)),
+            ("Payment Status", ui.payment_badge(payment_status)),
+            ("Final Amount", final_amount, True),
+        ])
+
+        info += ui.addon_chips(selected_order)
+
+        if field(8):
+            info += ui.note_block("Special Instructions", field(8))
+
+        st.markdown(info, unsafe_allow_html=True)
 
     with st.container(key="kc_update"):
 
@@ -127,7 +155,8 @@ def render():
 
         new_status = st.selectbox(
             "Next Laundry Stage",
-            available_statuses
+            available_statuses,
+            key=f"next_stage_{order_id}_{current_status}"
         )
 
         if st.button(
