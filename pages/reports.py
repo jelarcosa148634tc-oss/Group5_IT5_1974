@@ -1,9 +1,13 @@
+import calendar
+import html as _html
+import math
 from datetime import date, datetime, timedelta
 
 import streamlit as st
 
-from database import get_orders
+from database import get_orders, get_all_services
 import ui_kit as ui
+import options_store as store
 
 
 PERIODS = ["All Time", "Today", "This Week", "This Month", "This Year"]
@@ -57,6 +61,537 @@ def filter_by_period(orders, period, today=None):
     return result
 
 
+# ---------------------------------------------------------------
+# CHART HELPERS (pure SVG/HTML so they also print nicely)
+# ---------------------------------------------------------------
+
+PALETTE = [
+    "#2563A8", "#F97316", "#16A34A", "#7C3AED", "#DB2777",
+    "#0891B2", "#CA8A04", "#DC2626", "#475569", "#65A30D",
+]
+
+BAR_COLOR = "#FB9F61"
+
+REPORT_CSS = """<style>
+.rp-card {
+    background: #FFFFFF; border-radius: 18px; padding: 20px 24px;
+    box-shadow: 0 6px 18px rgba(23, 63, 115, 0.10);
+    margin-bottom: 18px; break-inside: avoid; page-break-inside: avoid;
+}
+.rp-title {
+    display: flex; align-items: center; gap: 10px;
+    color: #1B2430; font-size: 19px; font-weight: 800;
+}
+.rp-title::before {
+    content: ""; width: 5px; height: 22px; border-radius: 3px;
+    background: #F97316;
+}
+.rp-sub { color: #5B6573; font-size: 15px; margin: 6px 0 10px 0; }
+.rp-chart svg { width: 100%; height: auto; display: block; }
+.pie-grid {
+    display: grid; gap: 18px;
+    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+}
+.pie-grid .rp-card { margin-bottom: 0; }
+.pie-body { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.pie-body svg { width: 170px; height: 170px; flex: 0 0 auto; }
+.pie-legend { flex: 1 1 150px; min-width: 150px; }
+.pie-item {
+    display: flex; align-items: center; gap: 8px; padding: 4px 0;
+    color: #1F2937; font-size: 15px;
+}
+.pie-dot { width: 13px; height: 13px; border-radius: 4px; flex: 0 0 auto; }
+.pie-name { flex: 1; font-weight: 600; }
+.pie-val { color: #4B5563; font-weight: 700; white-space: nowrap; }
+.pie-empty { color: #6B7280; font-size: 15px; padding: 8px 0; }
+.print-only { display: none; }
+[class*="st-key-rp_refresh"] button {
+    height: 46px !important; border-radius: 12px !important;
+    background: #2563A8 !important; border: none !important;
+}
+[class*="st-key-rp_refresh"] button p {
+    color: #FFFFFF !important; font-weight: 800 !important;
+    font-size: 16px !important;
+}
+[class*="st-key-rp_refresh"] button:hover {
+    background: #173F73 !important; transform: translateY(-2px);
+}
+@media print {
+    [data-testid="stSidebar"], [data-testid="stHeader"],
+    [data-testid="stToolbar"], [data-testid="stSidebarCollapsedControl"],
+    [data-testid="stSidebarCollapseButton"], .st-key-kc_period {
+        display: none !important;
+    }
+    html, body, .stApp, [data-testid="stApp"],
+    [data-testid="stAppViewContainer"], [data-testid="stMain"],
+    [data-testid="stMainBlockContainer"], .main, section.main {
+        height: auto !important; min-height: 0 !important;
+        max-height: none !important; overflow: visible !important;
+        position: static !important;
+    }
+    [data-testid="stMain"], [data-testid="stMainBlockContainer"] {
+        margin-left: 0 !important; width: 100% !important;
+        max-width: 100% !important; padding: 8px 16px !important;
+    }
+    .print-only { display: block !important; }
+    .rp-card, .k-stats, div[class*="st-key-kc_"] {
+        break-inside: avoid; page-break-inside: avoid;
+        box-shadow: none !important; border: 1px solid #D5DEE9 !important;
+    }
+    * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+}
+</style>"""
+
+
+def esc(text):
+    return _html.escape(str(text))
+
+
+def nice_step(max_value, ticks=5):
+    """A 'round' gridline step so the top of the chart looks tidy."""
+
+    if max_value <= 0:
+        return 25
+
+    raw = max_value / ticks
+    magnitude = 10 ** math.floor(math.log10(raw))
+
+    for factor in (1, 2, 2.5, 5, 10):
+        if raw <= factor * magnitude:
+            return factor * magnitude
+
+    return 10 * magnitude
+
+
+def bar_chart_svg(labels, values, empty_text="No completed sales yet."):
+    """Vertical bar chart with peso gridlines. Returns an SVG string."""
+
+    width, height = 920, 330
+    left, right, top, bottom = 78, 16, 24, 52
+
+    if len(labels) > 12:
+        top = 66  # room for the vertical amounts above tall bars
+
+    max_value = max(values) if values else 0
+    step = nice_step(max_value)
+    top_value = step * max(1, math.ceil(max_value / step)) if max_value > 0 else step * 4
+
+    plot_w = width - left - right
+    plot_h = height - top - bottom
+
+    parts = [
+        f'<svg viewBox="0 0 {width} {height}" xmlns="http://www.w3.org/2000/svg" '
+        f'role="img" font-family="Source Sans Pro, Segoe UI, Arial, sans-serif">'
+    ]
+
+    # gridlines + y labels
+    ticks = int(round(top_value / step))
+
+    for i in range(ticks + 1):
+        value = step * i
+        y = top + plot_h - (value / top_value) * plot_h
+        parts.append(
+            f'<line x1="{left}" y1="{y:.1f}" x2="{width - right}" y2="{y:.1f}" '
+            f'stroke="#E5EAF1" stroke-width="1"/>'
+        )
+        parts.append(
+            f'<text x="{left - 10}" y="{y + 4:.1f}" text-anchor="end" '
+            f'font-size="13" fill="#6B7280">₱{value:,.0f}</text>'
+        )
+
+    count = max(1, len(labels))
+    slot = plot_w / count
+    bar_w = min(54, slot * 0.62)
+    show_values = count <= 12
+    label_size = 13 if count <= 12 else (11 if count <= 20 else 10)
+
+    for index, (label, value) in enumerate(zip(labels, values)):
+
+        cx = left + slot * index + slot / 2
+        bar_h = (value / top_value) * plot_h if top_value else 0
+        x = cx - bar_w / 2
+        y = top + plot_h - bar_h
+
+        if value > 0:
+            parts.append(
+                f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" '
+                f'height="{bar_h:.1f}" rx="5" fill="{BAR_COLOR}">'
+                f'<title>{esc(label)}: ₱{value:,.2f}</title></rect>'
+            )
+
+            if show_values:
+                parts.append(
+                    f'<text x="{cx:.1f}" y="{y - 6:.1f}" text-anchor="middle" '
+                    f'font-size="12" font-weight="700" fill="#9A3F08">'
+                    f'₱{value:,.0f}</text>'
+                )
+            else:
+                # many bars: write the amount vertically above the bar
+                parts.append(
+                    f'<text transform="translate({cx + 4:.1f} {y - 6:.1f}) '
+                    f'rotate(-90)" text-anchor="start" font-size="12" '
+                    f'font-weight="700" fill="#9A3F08">'
+                    f'₱{value:,.0f}</text>'
+                )
+
+        parts.append(
+            f'<text x="{cx:.1f}" y="{height - bottom + 22}" text-anchor="middle" '
+            f'font-size="{label_size}" fill="#4B5563">{esc(label)}</text>'
+        )
+
+    parts.append("</svg>")
+
+    chart = "".join(parts)
+
+    if not any(v > 0 for v in values):
+        chart += f'<div class="rp-sub">{esc(empty_text)}</div>'
+
+    return chart
+
+
+def donut_svg(slices, total):
+    """slices: list of (name, count, color)."""
+
+    radius, stroke, size = 58, 34, 170
+    circumference = 2 * math.pi * radius
+    center = size / 2
+
+    parts = [
+        f'<svg viewBox="0 0 {size} {size}" xmlns="http://www.w3.org/2000/svg" '
+        f'role="img">'
+        f'<circle cx="{center}" cy="{center}" r="{radius}" fill="none" '
+        f'stroke="#EEF1F5" stroke-width="{stroke}"/>'
+    ]
+
+    offset = 0.0
+
+    if total > 0:
+        for name, count, color in slices:
+            if count <= 0:
+                continue
+
+            dash = count / total * circumference
+            parts.append(
+                f'<circle cx="{center}" cy="{center}" r="{radius}" fill="none" '
+                f'stroke="{color}" stroke-width="{stroke}" '
+                f'stroke-dasharray="{dash:.2f} {circumference - dash:.2f}" '
+                f'stroke-dashoffset="{-offset:.2f}" '
+                f'transform="rotate(-90 {center} {center})">'
+                f'<title>{esc(name)}: {count}</title></circle>'
+            )
+            offset += dash
+
+    parts.append(
+        f'<text x="{center}" y="{center - 2}" text-anchor="middle" '
+        f'font-size="26" font-weight="800" fill="#1B2430">{total}</text>'
+        f'<text x="{center}" y="{center + 18}" text-anchor="middle" '
+        f'font-size="12" fill="#6B7280">selected</text></svg>'
+    )
+
+    return "".join(parts)
+
+
+def pie_card(title, subtitle, names, counts):
+    """names: every option that should appear (even with 0 picks)."""
+
+    ordered = list(names)
+
+    for extra in counts:
+        if extra not in ordered:
+            ordered.append(extra)
+
+    total = sum(counts.get(name, 0) for name in ordered)
+
+    slices = [
+        (name, counts.get(name, 0), PALETTE[i % len(PALETTE)])
+        for i, name in enumerate(ordered)
+    ]
+
+    legend = ""
+
+    for name, count, color in slices:
+        percent = (count / total * 100) if total else 0
+        legend += (
+            '<div class="pie-item">'
+            f'<span class="pie-dot" style="background:{color};"></span>'
+            f'<span class="pie-name">{esc(name)}</span>'
+            f'<span class="pie-val">{count} · {percent:.0f}%</span></div>'
+        )
+
+    if not ordered:
+        legend = '<div class="pie-empty">No options yet.</div>'
+
+    elif total == 0:
+        legend += '<div class="pie-empty">No customer picks yet.</div>'
+
+    return (
+        '<div class="rp-card">'
+        f'<div class="rp-title">{esc(title)}</div>'
+        f'<div class="rp-sub">{esc(subtitle)}</div>'
+        f'<div class="pie-body">{donut_svg(slices, total)}'
+        f'<div class="pie-legend">{legend}</div></div></div>'
+    )
+
+
+def parse_order_datetime(order):
+    text = str(order[9])
+
+    for fmt, size in (("%Y-%m-%d %I:%M %p", None), ("%Y-%m-%d", 10)):
+        try:
+            value = text if size is None else text[:size]
+            return datetime.strptime(value, fmt), size is None
+        except ValueError:
+            continue
+
+    return None, False
+
+
+def completed_sales_series(orders, period, today=None):
+    """Completed (Claimed) sales grouped for the chosen period.
+    Returns (title, subtitle, labels, values)."""
+
+    today = today or date.today()
+    completed = [o for o in orders if o[10] == "Claimed"]
+
+    def amount(order):
+        return float(order[7] or 0)
+
+    if period == "Today":
+
+        bins = {"7 AM – 11 AM": 0.0, "11 AM – 3 PM": 0.0, "3 PM – 7 PM": 0.0}
+        other = 0.0
+
+        for order in completed:
+            if order_date(order) != today:
+                continue
+
+            moment, has_time = parse_order_datetime(order)
+
+            if moment is None or not has_time or not (7 <= moment.hour < 19):
+                other += amount(order)
+            elif moment.hour < 11:
+                bins["7 AM – 11 AM"] += amount(order)
+            elif moment.hour < 15:
+                bins["11 AM – 3 PM"] += amount(order)
+            else:
+                bins["3 PM – 7 PM"] += amount(order)
+
+        labels, values = list(bins.keys()), list(bins.values())
+
+        if other > 0:
+            labels.append("Outside 7 AM – 7 PM")
+            values.append(other)
+
+        return (
+            "Sales Performance",
+            "Completed sales grouped by 4-hour intervals today "
+            "(shop hours 7 AM – 7 PM).",
+            labels, values
+        )
+
+    if period == "This Week":
+
+        monday = today - timedelta(days=today.weekday())
+        values = [0.0] * 7
+
+        for order in completed:
+            day = order_date(order)
+            if day and monday <= day <= monday + timedelta(days=6):
+                values[(day - monday).days] += amount(order)
+
+        labels = [
+            f"{(monday + timedelta(days=i)):%a} {(monday + timedelta(days=i)).day}"
+            for i in range(7)
+        ]
+
+        return (
+            "Sales Performance",
+            "Completed sales grouped by day this week (Monday to Sunday).",
+            labels, values
+        )
+
+    if period == "This Month":
+
+        days = calendar.monthrange(today.year, today.month)[1]
+        values = [0.0] * days
+
+        for order in completed:
+            day = order_date(order)
+            if day and day.year == today.year and day.month == today.month:
+                values[day.day - 1] += amount(order)
+
+        return (
+            "Sales Performance",
+            f"Completed sales grouped by day in {today:%B %Y} "
+            f"({days} days).",
+            [str(i) for i in range(1, days + 1)], values
+        )
+
+    if period == "This Year":
+
+        values = [0.0] * 12
+
+        for order in completed:
+            day = order_date(order)
+            if day and day.year == today.year:
+                values[day.month - 1] += amount(order)
+
+        return (
+            "Sales Performance",
+            f"Completed sales grouped by month in {today.year}.",
+            [calendar.month_abbr[i] for i in range(1, 13)], values
+        )
+
+    # ALL TIME: by month, or by year when the history is long
+    dated = [(order_date(o), amount(o)) for o in completed]
+    dated = [(d, a) for d, a in dated if d]
+
+    all_days = [order_date(o) for o in orders if order_date(o)]
+    first = min(all_days) if all_days else today
+    last = max(all_days + [today])
+
+    months = (last.year - first.year) * 12 + last.month - first.month + 1
+
+    if months > 24:
+
+        years = list(range(first.year, last.year + 1))
+        totals = {y: 0.0 for y in years}
+
+        for d, a in dated:
+            totals[d.year] += a
+
+        return (
+            "Sales Performance",
+            "Completed sales grouped by year (all time).",
+            [str(y) for y in years], [totals[y] for y in years]
+        )
+
+    keys, labels = [], []
+    year, month = first.year, first.month
+
+    for _ in range(months):
+        keys.append((year, month))
+        labels.append(f"{calendar.month_abbr[month]} {str(year)[2:]}")
+        month += 1
+        if month > 12:
+            month, year = 1, year + 1
+
+    totals = {k: 0.0 for k in keys}
+
+    for d, a in dated:
+        totals[(d.year, d.month)] += a
+
+    return (
+        "Sales Performance",
+        "Completed sales grouped by month (all time).",
+        labels, [totals[k] for k in keys]
+    )
+
+
+def count_by(orders, getter):
+    counts = {}
+
+    for order in orders:
+        name = getter(order)
+
+        if name:
+            counts[name] = counts.get(name, 0) + 1
+
+    return counts
+
+
+def preference_cards(orders):
+    """Pie cards built from the admin's current options, so new services /
+    preferences / add-ons / payment methods appear automatically."""
+
+    cards = []
+
+    # 2. Laundry service
+    service_names = [s[1] for s in get_all_services()]
+    cards.append(pie_card(
+        "Laundry Service", "Which service customers choose most.",
+        service_names, count_by(orders, lambda o: o[4])
+    ))
+
+    # 4. Washing preference
+    detergent_names = [o["name"] for o in store.get_options(store.DETERGENT)]
+    cards.append(pie_card(
+        "Washing Preferences", "Detergent preference picked by customers.",
+        detergent_names,
+        count_by(orders, lambda o: (o[13] if len(o) > 13 and o[13] else "Standard"))
+    ))
+
+    # 6. Payment preference
+    payment_names = [o["name"] for o in store.get_options(store.PAYMENT)]
+    cards.append(pie_card(
+        "Payment Preference", "How customers plan to pay at the shop.",
+        payment_names,
+        count_by(orders, lambda o: (o[14] if len(o) > 14 and o[14] else "Cash"))
+    ))
+
+    main_cards = "".join(cards)
+
+    # 5. Additional services: one pie per group
+    addon_counts = {}
+
+    for order in orders:
+        seen = set()
+        for addon in ui.get_addons(order):
+            try:
+                name = str(addon.get("name", "")).strip()
+            except AttributeError:
+                continue
+            if name and name not in seen:
+                seen.add(name)
+                addon_counts[name] = addon_counts.get(name, 0) + 1
+
+    groups = {}
+    known = set()
+
+    for opt in store.get_options(store.ADDON):
+        groups.setdefault(opt["group"] or "Other Add-ons", []).append(opt["name"])
+        known.add(opt["name"])
+
+    leftovers = {n: c for n, c in addon_counts.items() if n not in known}
+
+    if leftovers:
+        groups.setdefault("Other Add-ons", []).extend(leftovers.keys())
+
+    addon_cards = "".join(
+        pie_card(
+            group, "Additional service picks in this group.", names,
+            {n: addon_counts.get(n, 0) for n in names}
+        )
+        for group, names in groups.items()
+    )
+
+    return main_cards, addon_cards
+
+
+def render_print_button():
+    """Opens the browser's print dialog for the whole report."""
+
+    button = (
+        '<style>body{margin:0;font-family:"Source Sans Pro",Arial,sans-serif}'
+        'button{width:100%;height:46px;border:none;border-radius:12px;'
+        'background:#16A34A;color:#fff;font-size:16px;font-weight:800;'
+        'cursor:pointer;transition:all .18s ease}'
+        'button:hover{background:#0F7A37;transform:translateY(-2px);'
+        'box-shadow:0 6px 14px rgba(22,163,74,.35)}</style>'
+        '<button onclick="window.parent.print()">Print Report</button>'
+    )
+
+    try:
+        st.components.v1.html(button, height=50)
+    except Exception:
+        st.markdown(
+            "Use your browser's Print (Ctrl + P) to print this report."
+        )
+
+
 def render():
 
     ui.load_ui_css("admin")
@@ -72,13 +607,35 @@ def render():
         st.info("No data is available for reports yet.")
         return
 
+    st.markdown(REPORT_CSS, unsafe_allow_html=True)
+
     with st.container(key="kc_period"):
 
-        period = st.selectbox(
-            "Report Period (by date the order was submitted)",
-            PERIODS,
-            key="report_period"
-        )
+        select_col, refresh_col, print_col = st.columns([2.6, 0.7, 0.7])
+
+        with select_col:
+            period = st.selectbox(
+                "Report Period (by date the order was submitted)",
+                PERIODS,
+                key="report_period"
+            )
+
+        with refresh_col:
+            st.markdown('<div style="height:28px"></div>', unsafe_allow_html=True)
+            with st.container(key="rp_refresh"):
+                if st.button("Refresh", key="rp_refresh_btn",
+                             use_container_width=True):
+                    st.rerun()
+
+        with print_col:
+            st.markdown('<div style="height:28px"></div>', unsafe_allow_html=True)
+            render_print_button()
+
+    st.markdown(
+        '<div class="print-only"><b>I WISH YOU WASH HERE</b> — Business Report '
+        f'· Period: {esc(period)} · Printed {date.today():%B %d, %Y}</div>',
+        unsafe_allow_html=True
+    )
 
     orders = filter_by_period(all_orders, period)
 
@@ -86,6 +643,7 @@ def render():
         st.info(f"There are no orders for the period: {period}.")
         return
 
+    # BUSINESS SUMMARY
     total_orders = len(orders)
 
     paid_orders = [
@@ -146,8 +704,25 @@ def render():
         },
     ])
 
+    # SALES PERFORMANCE (bar graph)
+    title, subtitle, labels, values = completed_sales_series(
+        all_orders if period == "All Time" else orders, period
+    )
+    completed_sales = sum(values)
+
+    st.markdown(
+        '<div class="rp-card">'
+        f'<div class="rp-title">{esc(title)} — {esc(period)}</div>'
+        f'<div class="rp-sub">{esc(subtitle)} '
+        f'Completed sales: <b>{ui.peso(completed_sales)}</b> '
+        f'from {completed_orders} claimed order(s).</div>'
+        f'<div class="rp-chart">{bar_chart_svg(labels, values)}</div></div>',
+        unsafe_allow_html=True
+    )
+
     left, right = st.columns(2, gap="large")
 
+    # ORDER STATUS REPORT
     with left:
 
         with st.container(key="kc_report_status"):
@@ -177,6 +752,7 @@ def render():
                 unsafe_allow_html=True
             )
 
+    # REVENUE BY SERVICE
     with right:
 
         with st.container(key="kc_report_revenue"):
@@ -213,6 +789,7 @@ def render():
             else:
                 st.info("No recorded revenue yet.")
 
+    # PAYMENT SUMMARY
     with st.container(key="kc_report_payment"):
 
         ui.section_title("Payment Summary")
@@ -233,3 +810,15 @@ def render():
             ]),
             unsafe_allow_html=True
         )
+
+    # CUSTOMER PREFERENCES (pie charts)
+    main_cards, addon_cards = preference_cards(orders)
+
+    ui.section_title("Customer Preferences")
+    st.markdown(f'<div class="pie-grid">{main_cards}</div>',
+                unsafe_allow_html=True)
+
+    if addon_cards:
+        ui.section_title("Additional Services")
+        st.markdown(f'<div class="pie-grid">{addon_cards}</div>',
+                    unsafe_allow_html=True)
