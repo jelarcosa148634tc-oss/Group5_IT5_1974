@@ -38,7 +38,6 @@ def render():
 
     st.markdown(
         """<style>
-/* Four section buttons, equal width, fit the screen */
 [class*="st-key-mtab_"] button {
     height: 54px !important;
     border-radius: 12px !important;
