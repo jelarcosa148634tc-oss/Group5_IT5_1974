@@ -48,11 +48,11 @@ def render():
     ui.page_header(
         "Pending Laundry Orders",
         "Customer orders submitted online and waiting for laundry drop-off.",
-        pill=f"{len(pending_orders)} pending"
+        # pill=f"{len(pending_orders)} pending"
     )
 
     if not pending_orders:
-        st.success("There are no pending orders right now.")
+        st.info("There are no pending orders right now.")
         return
 
     # SEARCH
