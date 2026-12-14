@@ -2,6 +2,7 @@ import streamlit as st
 
 from database import get_orders, get_all_services, receive_laundry
 import ui_kit as ui
+import confirm_remove
 
 
 def render():
@@ -12,6 +13,15 @@ def render():
         "Receive Customer Laundry",
         "Verify the online order, weigh the laundry, and confirm the final charge."
     )
+
+    # Pop-up left by the previous run (the page reloads after saving)
+    received_flash = st.session_state.pop("receive_flash", None)
+
+    if received_flash:
+        confirm_remove.show_success(
+            received_flash,
+            "The customer can now proceed with payment at the shop."
+        )
 
     orders = get_orders()
 
@@ -26,6 +36,9 @@ def render():
 
     left_col, right_col = st.columns([1.5, 1], gap="large")
 
+    # =====================================================
+    # LEFT: PICK AN ORDER AND CHECK ITS DETAILS
+    # =====================================================
     with left_col:
 
         with st.container(key="kc_pick"):
@@ -80,6 +93,9 @@ def render():
 
             st.markdown(info, unsafe_allow_html=True)
 
+    # =====================================================
+    # RIGHT: WEIGH AND CHARGE (stays on screen while scrolling)
+    # =====================================================
     with right_col:
 
         with st.container(key="kc_sticky"):
@@ -110,6 +126,8 @@ def render():
             service_amount = actual_weight * service_price
             add_ons_amount = ui.addons_total(selected_order)
             add_ons_count = len(ui.get_addons(selected_order))
+
+            # laundry weight charge + the add-ons the customer chose
             final_amount = service_amount + add_ons_amount
 
             st.markdown(
@@ -143,11 +161,9 @@ def render():
                     final_amount
                 )
 
-                st.success(
+                st.session_state["receive_flash"] = (
                     f"Order {ui.ref(selected_order[0])} "
                     "has been marked as Laundry Received!"
                 )
 
-                st.info(
-                    "The customer can now proceed with payment at the shop."
-                )
+                st.rerun()
