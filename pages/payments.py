@@ -2,6 +2,7 @@ import streamlit as st
 
 from database import get_orders, record_payment
 import ui_kit as ui
+import options_store as store
 
 
 def column_value(order, index, default=None):
@@ -122,9 +123,21 @@ def render():
 
                     with st.form(key=f"form_{order_id}"):
 
+                        preferred = column_value(order, 14, "Cash")
+                        method_options = [
+                            o["name"]
+                            for o in store.get_options(
+                                store.PAYMENT, only_active=True
+                            )
+                        ] or ["Cash", "GCash", "Maya"]
+
+                        if preferred not in method_options:
+                            method_options.append(preferred)
+
                         payment_method = st.selectbox(
-                            "Payment Method",
-                            ["Cash", "GCash", "Maya"],
+                            "Payment Method (actually used)",
+                            method_options,
+                            index=method_options.index(preferred),
                             key=f"method_{order_id}"
                         )
 
