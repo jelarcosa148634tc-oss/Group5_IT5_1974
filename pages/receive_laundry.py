@@ -1,8 +1,38 @@
+import json
+
 import streamlit as st
 
 from database import get_orders, get_all_services, receive_laundry
 import ui_kit as ui
 import confirm_remove
+import options_store as store
+from database import connect
+
+
+HANGER = "Hanger Service"
+
+
+def save_addons(order_id, addons):
+    """Save the add-ons the customer finally wants (after the staff edit)."""
+
+    total = sum(
+        float(a.get("price", 0)) * int(a.get("quantity", 1)) for a in addons
+    )
+
+    with connect() as conn:
+        conn.execute("""
+            UPDATE orders
+            SET add_ons = ?, add_ons_total = ?
+            WHERE id = ?
+        """, (json.dumps(addons), total, order_id))
+        conn.commit()
+
+
+def normalize(addons):
+    return [
+        (str(a.get("name")), float(a.get("price", 0)), int(a.get("quantity", 1)))
+        for a in addons
+    ]
 
 
 def render():
@@ -14,7 +44,6 @@ def render():
         "Verify the online order, weigh the laundry, and confirm the final charge."
     )
 
-    # Pop-up left by the previous run (the page reloads after saving)
     received_flash = st.session_state.pop("receive_flash", None)
 
     if received_flash:
@@ -36,9 +65,6 @@ def render():
 
     left_col, right_col = st.columns([1.5, 1], gap="large")
 
-    # =====================================================
-    # LEFT: PICK AN ORDER AND CHECK ITS DETAILS
-    # =====================================================
     with left_col:
 
         with st.container(key="kc_pick"):
@@ -93,9 +119,101 @@ def render():
 
             st.markdown(info, unsafe_allow_html=True)
 
-    # =====================================================
-    # RIGHT: WEIGH AND CHARGE (stays on screen while scrolling)
-    # =====================================================
+        with st.container(key="kc_addons_edit"):
+
+            ui.section_title("Adjust Add-ons")
+            st.markdown(
+                '<div style="color:#10132F;font-size:15px;font-weight:600;'
+                'margin-bottom:8px;">If the customer changed their mind at '
+                'the shop, add or remove add-ons here. The final charge and '
+                'the reports follow what you save.</div>',
+                unsafe_allow_html=True
+            )
+
+            order_id_key = selected_order[0]
+            current_addons = ui.get_addons(selected_order)
+            current_by_name = {str(a.get("name")): a for a in current_addons}
+
+            store_options = store.get_options(store.ADDON, only_active=True)
+            store_price = {o["name"]: o["price"] for o in store_options}
+
+            names = list(current_by_name.keys())
+            for option in store_options:
+                if option["name"] not in names:
+                    names.append(option["name"])
+
+            chosen = st.multiselect(
+                "Add-ons for this order",
+                names,
+                default=list(current_by_name.keys()),
+                key=f"recv_addons_{order_id_key}"
+            )
+
+            edited_addons = []
+
+            for name in chosen:
+
+                if name == HANGER:
+
+                    old = current_by_name.get(HANGER, {})
+                    old_per_piece = float(old.get("price", 5)) == 5.0
+                    old_qty = int(old.get("quantity", 1)) if old_per_piece else 1
+
+                    hanger_mode = st.radio(
+                        "Hanger Service Option",
+                        ["Per Piece (+₱5 each)", "Per Load (+₱30)"],
+                        index=0 if (old_per_piece or not old) else 1,
+                        key=f"recv_hanger_mode_{order_id_key}"
+                    )
+
+                    if hanger_mode.startswith("Per Piece"):
+                        qty = st.number_input(
+                            "Number of Clothes",
+                            min_value=1, max_value=100,
+                            value=max(1, old_qty), step=1,
+                            key=f"recv_hanger_qty_{order_id_key}"
+                        )
+                        edited_addons.append(
+                            {"name": HANGER, "price": 5.0, "quantity": int(qty)}
+                        )
+                    else:
+                        edited_addons.append(
+                            {"name": HANGER, "price": 30.0, "quantity": 1}
+                        )
+
+                elif name in current_by_name:
+                    edited_addons.append(current_by_name[name])
+
+                else:
+                    edited_addons.append({
+                        "name": name,
+                        "price": float(store_price.get(name, 0)),
+                        "quantity": 1
+                    })
+
+            old_names = set(current_by_name.keys())
+            new_names = {a["name"] for a in edited_addons}
+            added = sorted(new_names - old_names)
+            removed = sorted(old_names - new_names)
+            addons_changed = (
+                normalize(edited_addons) != normalize(current_addons)
+            )
+
+            if addons_changed:
+                parts = []
+                if added:
+                    parts.append("Added: " + ", ".join(added))
+                if removed:
+                    parts.append("Removed: " + ", ".join(removed))
+                st.markdown(
+                    ui.callout(
+                        " · ".join(parts) if parts
+                        else "Add-on quantity / price updated.",
+                        "warn"
+                    ),
+                    unsafe_allow_html=True
+                )
+
     with right_col:
 
         with st.container(key="kc_sticky"):
@@ -124,10 +242,12 @@ def render():
                 return
 
             service_amount = actual_weight * service_price
-            add_ons_amount = ui.addons_total(selected_order)
-            add_ons_count = len(ui.get_addons(selected_order))
+            add_ons_amount = sum(
+                float(a.get("price", 0)) * int(a.get("quantity", 1))
+                for a in edited_addons
+            )
+            add_ons_count = len(edited_addons)
 
-            # laundry weight charge + the add-ons the customer chose
             final_amount = service_amount + add_ons_amount
 
             st.markdown(
@@ -160,6 +280,9 @@ def render():
                     actual_weight,
                     final_amount
                 )
+
+                if addons_changed:
+                    save_addons(selected_order[0], edited_addons)
 
                 st.session_state["receive_flash"] = (
                     f"Order {ui.ref(selected_order[0])} "
