@@ -28,6 +28,109 @@ def save_addons(order_id, addons):
         conn.commit()
 
 
+def save_changes(order_id, service, detergent, addons, service_changed,
+                 detergent_changed, addons_changed):
+    """Apply what the staff changed at the counter (service / detergent /
+    add-ons). Weight and amount are saved by receive_laundry()."""
+
+    if service_changed:
+        with connect() as conn:
+            conn.execute("""
+                UPDATE orders SET service_id = ?, service_name = ?
+                WHERE id = ?
+            """, (service[0], service[1], order_id))
+            conn.commit()
+
+    if detergent_changed:
+        with connect() as conn:
+            conn.execute("""
+                UPDATE orders SET detergent_preference = ? WHERE id = ?
+            """, (detergent, order_id))
+            conn.commit()
+
+    if addons_changed:
+        save_addons(order_id, addons)
+
+
+def addon_label(name, store_price):
+    price = store_price.get(name)
+    return f"{name} · ₱{price:,.2f}" if price is not None else name
+
+
+@st.dialog("Confirm changes?")
+def confirm_changes_dialog(payload):
+
+    confirm_remove.load_css()
+    st.markdown(
+        """<style>
+div[class*="st-key-rc_yes"] button[kind] {
+    height: 50px !important; border-radius: 12px !important;
+    background: #238B57 !important; border: none !important;
+}
+div[class*="st-key-rc_yes"] button[kind] p {
+    color: #FFFFFF !important; font-weight: 800 !important;
+    font-size: 16px !important;
+}
+div[class*="st-key-rc_yes"] button[kind]:hover { background: #176B4A !important; }
+</style>""",
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div style="color:#10132F;font-size:17px;font-weight:700;">'
+        'The customer changed their order at the shop. Are you sure you '
+        'want to confirm these changes?</div>',
+        unsafe_allow_html=True
+    )
+
+    lines = "".join(
+        f'<div style="padding:4px 0;">• {ui.esc(line)}</div>'
+        for line in payload["changes"]
+    )
+
+    st.markdown(
+        '<div style="background:#FFF6DD;border:1px solid #F2DCA0;'
+        'border-radius:12px;padding:14px 18px;color:#5F3B06;'
+        f'font-size:16px;font-weight:600;margin:10px 0;">{lines}</div>'
+        '<div style="color:#10132F;font-size:18px;font-weight:800;">'
+        f'New final charge: {ui.peso(payload["final_amount"])}</div>',
+        unsafe_allow_html=True
+    )
+
+    back_col, yes_col = st.columns(2)
+
+    with back_col:
+        with st.container(key="rm_cancel_box"):
+            if st.button("Back", key="rc_back_btn", use_container_width=True):
+                st.rerun()
+
+    with yes_col:
+        with st.container(key="rc_yes_box"):
+            if st.button("Yes, confirm", key="rc_yes_btn",
+                         use_container_width=True):
+                finish_receive(payload)
+
+
+def finish_receive(payload):
+
+    receive_laundry(
+        payload["order_id"], payload["actual_weight"], payload["final_amount"]
+    )
+
+    save_changes(
+        payload["order_id"], payload["service"], payload["detergent"],
+        payload["addons"], payload["service_changed"],
+        payload["detergent_changed"], payload["addons_changed"]
+    )
+
+    st.session_state["receive_flash"] = (
+        f"Order {ui.ref(payload['order_id'])} "
+        "has been marked as Laundry Received!"
+    )
+
+    st.rerun()
+
+
 def normalize(addons):
     return [
         (str(a.get("name")), float(a.get("price", 0)), int(a.get("quantity", 1)))
@@ -80,62 +183,79 @@ def render():
                 )
             )
 
+        order_id_key = selected_order[0]
+
         with st.container(key="kc_info"):
 
             ui.section_title("Order Information")
-
-            location = (
-                selected_order[15] if len(selected_order) > 15 else ""
-            )
-            detergent = (
-                selected_order[13] if len(selected_order) > 13 else None
-            )
-            preferred_payment = (
-                selected_order[14] if len(selected_order) > 14 else None
-            )
-            separate = (
-                "Yes" if len(selected_order) > 12 and selected_order[12]
-                else "No"
-            )
-
-            info = ui.tiles([
-                ("Order Reference", ui.ref(selected_order[0])),
-                ("Customer Name", ui.esc(selected_order[1])),
-                ("Contact", ui.esc(selected_order[2] or "Not provided")),
-                ("Location", ui.esc(location or "Not provided")),
-                ("Laundry Service", ui.esc(selected_order[4])),
-                ("Estimated Weight", f"{float(selected_order[5]):.1f} kg"),
-                ("Detergent", ui.esc(detergent or "Standard")),
-                ("Separate Whites / Colors", separate),
-                ("Preferred Payment", ui.esc(preferred_payment or "Not specified")),
-            ])
-
-            info += ui.addon_chips(selected_order)
-
-            if selected_order[8]:
-                info += ui.note_block(
-                    "Special Instructions", selected_order[8]
-                )
-
-            st.markdown(info, unsafe_allow_html=True)
+            info_slot = st.container()
 
         with st.container(key="kc_addons_edit"):
 
-            ui.section_title("Adjust Add-ons")
+            ui.section_title("Adjust Order")
             st.markdown(
                 '<div style="color:#10132F;font-size:15px;font-weight:600;'
                 'margin-bottom:8px;">If the customer changed their mind at '
-                'the shop, add or remove add-ons here. The final charge and '
-                'the reports follow what you save.</div>',
+                'the shop, change the service, detergent or add-ons here. '
+                'The final charge and the reports follow what you save.</div>',
                 unsafe_allow_html=True
             )
 
-            order_id_key = selected_order[0]
+            all_services = get_all_services()
+            current_service = next(
+                (sv for sv in all_services if sv[0] == selected_order[3]),
+                None
+            )
+            service_choices = [sv for sv in all_services if sv[4]]
+
+            if current_service and current_service not in service_choices:
+                service_choices.insert(0, current_service)
+
+            if not service_choices:
+                st.error("No laundry service is available.")
+                return
+
+            default_service = (
+                service_choices.index(current_service)
+                if current_service in service_choices else 0
+            )
+
+            chosen_service = st.selectbox(
+                "Laundry Service",
+                service_choices,
+                index=default_service,
+                format_func=lambda sv: f"{sv[1]} · ₱{float(sv[3]):,.2f} / kg",
+                key=f"recv_service_{order_id_key}"
+            )
+
+            current_detergent = (
+                selected_order[13]
+                if len(selected_order) > 13 and selected_order[13]
+                else "Standard"
+            )
+            detergent_choices = [
+                o["name"]
+                for o in store.get_options(store.DETERGENT, only_active=True)
+            ]
+
+            if current_detergent not in detergent_choices:
+                detergent_choices.insert(0, current_detergent)
+
+            chosen_detergent = st.selectbox(
+                "Detergent Preference",
+                detergent_choices,
+                index=detergent_choices.index(current_detergent),
+                key=f"recv_detergent_{order_id_key}"
+            )
+
             current_addons = ui.get_addons(selected_order)
             current_by_name = {str(a.get("name")): a for a in current_addons}
 
             store_options = store.get_options(store.ADDON, only_active=True)
             store_price = {o["name"]: o["price"] for o in store_options}
+
+            for name, addon in current_by_name.items():
+                store_price.setdefault(name, float(addon.get("price", 0)))
 
             names = list(current_by_name.keys())
             for option in store_options:
@@ -146,6 +266,7 @@ def render():
                 "Add-ons for this order",
                 names,
                 default=list(current_by_name.keys()),
+                format_func=lambda n: addon_label(n, store_price),
                 key=f"recv_addons_{order_id_key}"
             )
 
@@ -195,24 +316,82 @@ def render():
             new_names = {a["name"] for a in edited_addons}
             added = sorted(new_names - old_names)
             removed = sorted(old_names - new_names)
+
             addons_changed = (
                 normalize(edited_addons) != normalize(current_addons)
             )
+            service_changed = (
+                current_service is None
+                or chosen_service[0] != current_service[0]
+            )
+            detergent_changed = chosen_detergent != current_detergent
 
-            if addons_changed:
-                parts = []
-                if added:
-                    parts.append("Added: " + ", ".join(added))
-                if removed:
-                    parts.append("Removed: " + ", ".join(removed))
+            changes = []
+
+            if service_changed:
+                changes.append(
+                    f"Service: {selected_order[4]} → {chosen_service[1]}"
+                )
+            if detergent_changed:
+                changes.append(
+                    f"Detergent: {current_detergent} → {chosen_detergent}"
+                )
+            if added:
+                changes.append("Added add-ons: " + ", ".join(added))
+            if removed:
+                changes.append("Removed add-ons: " + ", ".join(removed))
+            if addons_changed and not added and not removed:
+                changes.append("Add-on quantity / price updated")
+
+            if changes:
                 st.markdown(
-                    ui.callout(
-                        " · ".join(parts) if parts
-                        else "Add-on quantity / price updated.",
-                        "warn"
-                    ),
+                    ui.callout(" · ".join(changes), "warn"),
                     unsafe_allow_html=True
                 )
+
+        updated_order = list(selected_order)
+        if len(updated_order) > 16:
+            updated_order[16] = json.dumps(edited_addons)
+
+        location = selected_order[15] if len(selected_order) > 15 else ""
+        preferred_payment = (
+            selected_order[14] if len(selected_order) > 14 else None
+        )
+        separate = (
+            "Yes" if len(selected_order) > 12 and selected_order[12] else "No"
+        )
+
+        def mark(text, changed):
+            return ui.esc(text) + (" (changed)" if changed else "")
+
+        with info_slot:
+
+            info = ui.tiles([
+                ("Order Reference", ui.ref(selected_order[0])),
+                ("Customer Name", ui.esc(selected_order[1])),
+                ("Contact", ui.esc(selected_order[2] or "Not provided")),
+                ("Location", ui.esc(location or "Not provided")),
+                ("Laundry Service",
+                 mark(chosen_service[1], service_changed)),
+                ("Estimated Weight", f"{float(selected_order[5]):.1f} kg"),
+                ("Detergent", mark(chosen_detergent, detergent_changed)),
+                ("Separate Whites / Colors", separate),
+                ("Preferred Payment",
+                 ui.esc(preferred_payment or "Not specified")),
+            ])
+
+            info += ui.addon_chips(
+                updated_order,
+                "Selected Add-ons (updated)" if addons_changed
+                else "Selected Add-ons"
+            )
+
+            if selected_order[8]:
+                info += ui.note_block(
+                    "Special Instructions", selected_order[8]
+                )
+
+            st.markdown(info, unsafe_allow_html=True)
 
     with right_col:
 
@@ -228,19 +407,7 @@ def render():
                 step=0.1
             )
 
-            service_price = next(
-                (
-                    service[3]
-                    for service in get_all_services()
-                    if service[0] == selected_order[3]
-                ),
-                None
-            )
-
-            if service_price is None:
-                st.error("The original service is no longer available.")
-                return
-
+            service_price = float(chosen_service[3])
             service_amount = actual_weight * service_price
             add_ons_amount = sum(
                 float(a.get("price", 0)) * int(a.get("quantity", 1))
@@ -275,18 +442,21 @@ def render():
                 use_container_width=True
             ):
 
-                receive_laundry(
-                    selected_order[0],
-                    actual_weight,
-                    final_amount
-                )
+                payload = {
+                    "order_id": selected_order[0],
+                    "actual_weight": actual_weight,
+                    "final_amount": final_amount,
+                    "service": chosen_service,
+                    "detergent": chosen_detergent,
+                    "addons": edited_addons,
+                    "service_changed": service_changed,
+                    "detergent_changed": detergent_changed,
+                    "addons_changed": addons_changed,
+                    "changes": changes,
+                }
 
-                if addons_changed:
-                    save_addons(selected_order[0], edited_addons)
+                if changes:
+                    confirm_changes_dialog(payload)
 
-                st.session_state["receive_flash"] = (
-                    f"Order {ui.ref(selected_order[0])} "
-                    "has been marked as Laundry Received!"
-                )
-
-                st.rerun()
+                else:
+                    finish_receive(payload)
