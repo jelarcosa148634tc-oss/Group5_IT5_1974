@@ -170,7 +170,7 @@ def render_services():
     flash = st.session_state.pop("service_flash", None)
 
     if flash:
-        st.success(flash)
+        confirm_remove.show_success(flash)
 
     with st.container(key="kc_add_service"):
 
@@ -378,7 +378,7 @@ def render_services():
                                 """, (service_id,)).fetchone()[0]
 
                             if busy:
-                                st.error(remover()[1])
+                                confirm_remove.show_notice(remover()[1])
 
                             else:
                                 confirm_remove.ask_to_remove(
