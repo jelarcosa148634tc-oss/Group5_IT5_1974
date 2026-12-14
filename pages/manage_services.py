@@ -9,6 +9,8 @@ from database import (
 )
 import ui_kit as ui
 import options_store as store
+import confirm_remove
+from database import connect
 try:
     from pages.manage_options import render_options
 except ImportError:
@@ -32,9 +34,34 @@ except ImportError:
             conn.commit()
 
 
+def remove_service(service_id, name):
+    """Delete a laundry service, unless orders are still using it."""
+
+    with connect() as conn:
+
+        in_progress = conn.execute("""
+            SELECT COUNT(*) FROM orders
+            WHERE service_id = ?
+            AND status NOT IN ('Claimed', 'Cancelled')
+        """, (service_id,)).fetchone()[0]
+
+        if in_progress:
+            return False, (
+                f"{name} cannot be removed: {in_progress} order(s) using it "
+                "are still in progress. Deactivate it instead, or remove it "
+                "after those orders are done."
+            )
+
+        conn.execute("DELETE FROM services WHERE id = ?", (service_id,))
+        conn.commit()
+
+    return True, f"{name} was removed."
+
+
 def render():
 
     ui.load_ui_css("admin")
+    confirm_remove.load_css()
 
     st.markdown(
         """<style>
@@ -295,33 +322,66 @@ def render_services():
                                     "Another service already uses that name."
                                 )
 
-                if active:
+                action_col, remove_col = st.columns([3, 1])
 
-                    if st.button(
-                        "Deactivate Service",
-                        key=f"deactivate_{service_id}",
-                        use_container_width=True
-                    ):
+                with action_col:
 
-                        deactivate_service(service_id)
+                    if active:
 
-                        st.session_state["service_flash"] = (
-                            f"{name} was deactivated."
-                        )
-                        st.rerun()
+                        if st.button(
+                            "Deactivate Service",
+                            key=f"deactivate_{service_id}",
+                            use_container_width=True
+                        ):
 
-                else:
+                            deactivate_service(service_id)
 
-                    if st.button(
-                        "Activate Service",
-                        key=f"activate_{service_id}",
-                        type="primary",
-                        use_container_width=True
-                    ):
+                            st.session_state["service_flash"] = (
+                                f"{name} was deactivated."
+                            )
+                            st.rerun()
 
-                        activate_service(service_id)
+                    else:
 
-                        st.session_state["service_flash"] = (
-                            f"{name} is active again."
-                        )
-                        st.rerun()
+                        if st.button(
+                            "Activate Service",
+                            key=f"activate_{service_id}",
+                            type="primary",
+                            use_container_width=True
+                        ):
+
+                            activate_service(service_id)
+
+                            st.session_state["service_flash"] = (
+                                f"{name} is active again."
+                            )
+                            st.rerun()
+
+                with remove_col:
+
+                    with st.container(key=f"remove_service_{service_id}"):
+
+                        if st.button(
+                            "Remove",
+                            key=f"remove_btn_service_{service_id}",
+                            use_container_width=True
+                        ):
+
+                            def remover(sid=service_id, sname=name):
+                                return remove_service(sid, sname)
+
+                            with connect() as conn:
+                                busy = conn.execute("""
+                                    SELECT COUNT(*) FROM orders
+                                    WHERE service_id = ?
+                                    AND status NOT IN ('Claimed', 'Cancelled')
+                                """, (service_id,)).fetchone()[0]
+
+                            if busy:
+                                st.error(remover()[1])
+
+                            else:
+                                confirm_remove.ask_to_remove(
+                                    "Laundry Service", name, remover,
+                                    "service_flash"
+                                )
