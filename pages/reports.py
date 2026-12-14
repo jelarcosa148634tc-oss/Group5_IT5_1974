@@ -61,9 +61,6 @@ def filter_by_period(orders, period, today=None):
     return result
 
 
-# ---------------------------------------------------------------
-# CHART HELPERS (pure SVG/HTML so they also print nicely)
-# ---------------------------------------------------------------
 
 PALETTE = [
     "#2563A8", "#F97316", "#16A34A", "#7C3AED", "#DB2777",
@@ -173,7 +170,7 @@ def bar_chart_svg(labels, values, empty_text="No completed sales yet."):
     left, right, top, bottom = 78, 16, 24, 52
 
     if len(labels) > 12:
-        top = 66  # room for the vertical amounts above tall bars
+        top = 66  
 
     max_value = max(values) if values else 0
     step = nice_step(max_value)
@@ -187,7 +184,6 @@ def bar_chart_svg(labels, values, empty_text="No completed sales yet."):
         f'role="img" font-family="Source Sans Pro, Segoe UI, Arial, sans-serif">'
     ]
 
-    # gridlines + y labels
     ticks = int(round(top_value / step))
 
     for i in range(ticks + 1):
@@ -229,7 +225,6 @@ def bar_chart_svg(labels, values, empty_text="No completed sales yet."):
                     f'₱{value:,.0f}</text>'
                 )
             else:
-                # many bars: write the amount vertically above the bar
                 parts.append(
                     f'<text transform="translate({cx + 4:.1f} {y - 6:.1f}) '
                     f'rotate(-90)" text-anchor="start" font-size="12" '
@@ -445,7 +440,6 @@ def completed_sales_series(orders, period, today=None):
             [calendar.month_abbr[i] for i in range(1, 13)], values
         )
 
-    # ALL TIME: by month, or by year when the history is long
     dated = [(order_date(o), amount(o)) for o in completed]
     dated = [(d, a) for d, a in dated if d]
 
@@ -503,20 +497,30 @@ def count_by(orders, getter):
     return counts
 
 
+def actual_payment_method(order):
+    """What the customer really paid with; before payment, what they chose."""
+
+    if len(order) > 18 and order[11] == "Paid" and order[18]:
+        return order[18]
+
+    if len(order) > 14 and order[14]:
+        return order[14]
+
+    return "Cash"
+
+
 def preference_cards(orders):
     """Pie cards built from the admin's current options, so new services /
     preferences / add-ons / payment methods appear automatically."""
 
     cards = []
 
-    # 2. Laundry service
     service_names = [s[1] for s in get_all_services()]
     cards.append(pie_card(
         "Laundry Service", "Which service customers choose most.",
         service_names, count_by(orders, lambda o: o[4])
     ))
 
-    # 4. Washing preference
     detergent_names = [o["name"] for o in store.get_options(store.DETERGENT)]
     cards.append(pie_card(
         "Washing Preferences", "Detergent preference picked by customers.",
@@ -524,17 +528,16 @@ def preference_cards(orders):
         count_by(orders, lambda o: (o[13] if len(o) > 13 and o[13] else "Standard"))
     ))
 
-    # 6. Payment preference
     payment_names = [o["name"] for o in store.get_options(store.PAYMENT)]
     cards.append(pie_card(
-        "Payment Preference", "How customers plan to pay at the shop.",
+        "Payment Preference",
+        "Actual method used for paid orders (the customer's choice for unpaid ones).",
         payment_names,
-        count_by(orders, lambda o: (o[14] if len(o) > 14 and o[14] else "Cash"))
+        count_by(orders, actual_payment_method)
     ))
 
     main_cards = "".join(cards)
 
-    # 5. Additional services: one pie per group
     addon_counts = {}
 
     for order in orders:
@@ -643,7 +646,6 @@ def render():
         st.info(f"There are no orders for the period: {period}.")
         return
 
-    # BUSINESS SUMMARY
     total_orders = len(orders)
 
     paid_orders = [
@@ -704,7 +706,6 @@ def render():
         },
     ])
 
-    # SALES PERFORMANCE (bar graph)
     title, subtitle, labels, values = completed_sales_series(
         all_orders if period == "All Time" else orders, period
     )
@@ -722,7 +723,6 @@ def render():
 
     left, right = st.columns(2, gap="large")
 
-    # ORDER STATUS REPORT
     with left:
 
         with st.container(key="kc_report_status"):
@@ -752,7 +752,6 @@ def render():
                 unsafe_allow_html=True
             )
 
-    # REVENUE BY SERVICE
     with right:
 
         with st.container(key="kc_report_revenue"):
@@ -789,7 +788,6 @@ def render():
             else:
                 st.info("No recorded revenue yet.")
 
-    # PAYMENT SUMMARY
     with st.container(key="kc_report_payment"):
 
         ui.section_title("Payment Summary")
@@ -811,7 +809,6 @@ def render():
             unsafe_allow_html=True
         )
 
-    # CUSTOMER PREFERENCES (pie charts)
     main_cards, addon_cards = preference_cards(orders)
 
     ui.section_title("Customer Preferences")
