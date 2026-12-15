@@ -27,12 +27,18 @@ def render():
 
         ui.section_title("Filter Orders")
 
-        col1, col2 = st.columns(2)
+        col1, col_type, col2 = st.columns([1, 1, 1.4])
 
         with col1:
             selected_status = st.selectbox(
                 "Order Status",
                 ["All"] + statuses
+            )
+
+        with col_type:
+            selected_type = st.selectbox(
+                "Order Type",
+                ["All", "Online Orders", "Walk-In Orders"]
             )
 
         with col2:
@@ -45,6 +51,15 @@ def render():
             )
 
     filtered_orders = orders
+
+    if selected_type == "Online Orders":
+        filtered_orders = [
+            o for o in filtered_orders if not ui.is_walkin_id(o[0])
+        ]
+    elif selected_type == "Walk-In Orders":
+        filtered_orders = [
+            o for o in filtered_orders if ui.is_walkin_id(o[0])
+        ]
 
     if selected_status != "All":
         filtered_orders = [
@@ -102,6 +117,7 @@ def render():
             f'<div class="k-ref">{ui.ref(order_id)} — {ui.esc(customer_name)}</div>'
             f'<div class="k-date">Submitted: {ui.esc(created_at)}</div>'
             '</div><div class="k-side">'
+            f'{ui.order_type_badge(order_id)}'
             f'{ui.status_badge(status)}{ui.payment_badge(payment_status)}'
             '</div></div>'
             + ui.tiles([
