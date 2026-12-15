@@ -10,7 +10,10 @@ import ui_kit as ui
 import options_store as store
 
 
-PERIODS = ["All Time", "Today", "This Week", "This Month", "This Year"]
+PERIODS = [
+    "All Time", "Today", "This Week", "This Month", "This Year",
+    "Custom Date"
+]
 
 
 def order_date(order):
@@ -28,12 +31,24 @@ def order_date(order):
     return None
 
 
-def filter_by_period(orders, period, today=None):
+def filter_by_period(orders, period, today=None, custom_range=None):
 
     today = today or date.today()
 
     if period == "All Time":
         return list(orders)
+
+    if period == "Custom Date":
+        if not custom_range:
+            return list(orders)
+
+        start, end = custom_range
+
+        return [
+            order for order in orders
+            if order_date(order) is not None
+            and start <= order_date(order) <= end
+        ]
 
     if period == "Today":
         start = today
@@ -344,7 +359,7 @@ def parse_order_datetime(order):
     return None, False
 
 
-def completed_sales_series(orders, period, today=None):
+def completed_sales_series(orders, period, today=None, custom_range=None):
     """Completed (Claimed) sales grouped for the chosen period.
     Returns (title, subtitle, labels, values)."""
 
@@ -438,6 +453,73 @@ def completed_sales_series(orders, period, today=None):
             "Sales Performance",
             f"Completed sales grouped by month in {today.year}.",
             [calendar.month_abbr[i] for i in range(1, 13)], values
+        )
+
+    if period == "Custom Date" and custom_range:
+
+        start, end = custom_range
+        days = (end - start).days + 1
+        span = f"{start:%b} {start.day}, {start.year} to {end:%b} {end.day}, {end.year}"
+
+        if days <= 31:
+
+            day_list = [start + timedelta(days=i) for i in range(days)]
+            totals = {d: 0.0 for d in day_list}
+
+            for order in completed:
+                day = order_date(order)
+                if day in totals:
+                    totals[day] += amount(order)
+
+            same_month = start.month == end.month and start.year == end.year
+
+            return (
+                "Sales Performance",
+                f"Completed sales grouped by day from {span} ({days} day(s)).",
+                [str(d.day) if same_month else f"{d.month}/{d.day}"
+                 for d in day_list],
+                [totals[d] for d in day_list]
+            )
+
+        months = (end.year - start.year) * 12 + end.month - start.month + 1
+
+        if months <= 24:
+
+            keys, labels = [], []
+            year, month = start.year, start.month
+
+            for _ in range(months):
+                keys.append((year, month))
+                labels.append(f"{calendar.month_abbr[month]} {str(year)[2:]}")
+                month += 1
+                if month > 12:
+                    month, year = 1, year + 1
+
+            totals = {k: 0.0 for k in keys}
+
+            for order in completed:
+                day = order_date(order)
+                if day and (day.year, day.month) in totals:
+                    totals[(day.year, day.month)] += amount(order)
+
+            return (
+                "Sales Performance",
+                f"Completed sales grouped by month from {span}.",
+                labels, [totals[k] for k in keys]
+            )
+
+        years = list(range(start.year, end.year + 1))
+        totals = {y: 0.0 for y in years}
+
+        for order in completed:
+            day = order_date(order)
+            if day and day.year in totals:
+                totals[day.year] += amount(order)
+
+        return (
+            "Sales Performance",
+            f"Completed sales grouped by year from {span}.",
+            [str(y) for y in years], [totals[y] for y in years]
         )
 
     dated = [(order_date(o), amount(o)) for o in completed]
@@ -536,6 +618,7 @@ def preference_cards(orders):
         detergent_names,
         count_by(orders, lambda o: (o[13] if len(o) > 13 and o[13] else "Standard"))
     ))
+
     payment_names = [o["name"] for o in store.get_options(store.PAYMENT)]
     cards.append(pie_card(
         "Payment Preference",
@@ -631,6 +714,42 @@ def render():
                 key="report_period"
             )
 
+            custom_range = None
+
+            if period == "Custom Date":
+
+                today = date.today()
+
+                from_col, to_col = st.columns(2)
+
+                with from_col:
+                    start_date = st.date_input(
+                        "From (start date)",
+                        value=today.replace(day=1),
+                        max_value=today,
+                        key="report_custom_start"
+                    )
+
+                with to_col:
+                    end_date = st.date_input(
+                        "To (end date)",
+                        value=today,
+                        max_value=today,
+                        key="report_custom_end"
+                    )
+
+                if start_date > end_date:
+                    st.markdown(
+                        ui.callout(
+                            "The start date is after the end date, so the "
+                            "dates were swapped for this report.", "warn"
+                        ),
+                        unsafe_allow_html=True
+                    )
+                    start_date, end_date = end_date, start_date
+
+                custom_range = (start_date, end_date)
+
         with refresh_col:
             st.markdown('<div style="height:28px"></div>', unsafe_allow_html=True)
             with st.container(key="rp_refresh"):
@@ -642,16 +761,25 @@ def render():
             st.markdown('<div style="height:28px"></div>', unsafe_allow_html=True)
             render_print_button()
 
+    if period == "Custom Date" and custom_range:
+        start, end = custom_range
+        period_label = (
+            f"Custom Date ({start:%b} {start.day}, {start.year} – "
+            f"{end:%b} {end.day}, {end.year})"
+        )
+    else:
+        period_label = period
+
     st.markdown(
         '<div class="print-only"><b>I WISH YOU WASH HERE</b> — Business Report '
-        f'· Period: {esc(period)} · Printed {date.today():%B %d, %Y}</div>',
+        f'· Period: {esc(period_label)} · Printed {date.today():%B %d, %Y}</div>',
         unsafe_allow_html=True
     )
 
-    orders = filter_by_period(all_orders, period)
+    orders = filter_by_period(all_orders, period, custom_range=custom_range)
 
     if not orders:
-        st.info(f"There are no orders for the period: {period}.")
+        st.info(f"There are no orders for the period: {period_label}.")
         return
 
     total_orders = len(orders)
@@ -680,7 +808,7 @@ def render():
         {
             "title": "Total Orders",
             "value": total_orders,
-            "note": period,
+            "note": period_label,
             "icon": "wirte.png",
             "start": "#1E6FB8", "end": "#2F80D0",
         },
@@ -738,13 +866,14 @@ def render():
     ])
 
     title, subtitle, labels, values = completed_sales_series(
-        all_orders if period == "All Time" else orders, period
+        all_orders if period == "All Time" else orders, period,
+        custom_range=custom_range
     )
     completed_sales = sum(values)
 
     st.markdown(
         '<div class="rp-card">'
-        f'<div class="rp-title">{esc(title)} — {esc(period)}</div>'
+        f'<div class="rp-title">{esc(title)} — {esc(period_label)}</div>'
         f'<div class="rp-sub">{esc(subtitle)} '
         f'Completed sales: <b>{ui.peso(completed_sales)}</b> '
         f'from {completed_orders} claimed order(s).</div>'
