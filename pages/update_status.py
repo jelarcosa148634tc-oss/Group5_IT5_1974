@@ -2,6 +2,7 @@ import streamlit as st
 
 from database import get_orders, update_order_status
 import ui_kit as ui
+import walkin_store
 
 
 STAGES = [
@@ -41,6 +42,67 @@ def render():
 
     if not active_orders:
         st.info("There are no active laundry orders to update.")
+        return
+
+    walkin_ids = walkin_store.walkin_ids()
+    online_active = [o for o in active_orders if o[0] not in walkin_ids]
+    walkin_active = [o for o in active_orders if o[0] in walkin_ids]
+
+    st.markdown(
+        """<style>
+[class*="st-key-stype_"] button {
+    height: 54px !important; border-radius: 12px !important;
+    border: 2px solid #176B4A !important; background: #FFFFFF !important;
+    box-shadow: 0 2px 6px rgba(23, 107, 74, 0.12) !important;
+    transition: all 0.18s ease !important;
+}
+[class*="st-key-stype_"] button p {
+    color: #176B4A !important; font-size: 17px !important;
+    font-weight: 800 !important;
+}
+[class*="st-key-stype_"] button:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 14px rgba(23, 107, 74, 0.25) !important;
+}
+[class*="st-key-stype_"] button[kind="primary"] { background: #176B4A !important; }
+[class*="st-key-stype_"] button[kind="primary"] p { color: #FFFFFF !important; }
+</style>""",
+        unsafe_allow_html=True
+    )
+
+    if st.session_state.get("status_type") not in ("online", "walkin"):
+        st.session_state["status_type"] = "online"
+
+    def pick_type(kind):
+        st.session_state["status_type"] = kind
+
+    online_col, walkin_col = st.columns(2, gap="small")
+
+    for column, kind, label in (
+        (online_col, "online", f"Online Orders ({len(online_active)})"),
+        (walkin_col, "walkin", f"Walk-In Orders ({len(walkin_active)})"),
+    ):
+        with column:
+            with st.container(key=f"stype_{kind}"):
+                st.button(
+                    label, key=f"stype_btn_{kind}", on_click=pick_type,
+                    args=(kind,), use_container_width=True,
+                    type=("primary"
+                          if st.session_state["status_type"] == kind
+                          else "secondary")
+                )
+
+    active_orders = (
+        online_active if st.session_state["status_type"] == "online"
+        else walkin_active
+    )
+
+    if not active_orders:
+        st.info(
+            "There are no active online orders to update."
+            if st.session_state["status_type"] == "online"
+            else "There are no active walk-in orders to update."
+        )
         return
 
     with st.container(key="kc_select"):
@@ -96,6 +158,7 @@ def render():
 
         info = ui.stepper(STAGES, current_index) + ui.tiles([
             ("Order Reference", ui.ref(order_id)),
+            ("Order Type", ui.order_type_badge(order_id)),
             ("Customer Name", ui.esc(selected_order[1])),
             ("Contact", ui.esc(field(2, "Not provided"))),
             ("Location", ui.esc(field(15, "Not provided"))),
