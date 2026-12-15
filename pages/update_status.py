@@ -3,6 +3,7 @@ import streamlit as st
 from database import get_orders, update_order_status
 import ui_kit as ui
 import walkin_store
+import confirm_remove
 
 
 STAGES = [
@@ -17,6 +18,7 @@ STAGES = [
 def render():
 
     ui.load_ui_css("staff")
+    confirm_remove.load_css()
 
     ui.page_header(
         "Update Laundry Status",
@@ -26,7 +28,7 @@ def render():
     flash = st.session_state.pop("status_flash", None)
 
     if flash:
-        st.success(flash)
+        confirm_remove.show_success(flash)
 
     orders = get_orders()
 
