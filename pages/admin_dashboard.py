@@ -49,6 +49,11 @@ CSS = """<style>
     100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); }
 }
 .dd-sub { color: #4B5563; font-size: 15px; margin-top: 4px; }
+.dd-period {
+    background: #EAF2FD; border: 1px solid #C5D9F2; border-radius: 10px;
+    color: #10132F; font-size: 16px; font-weight: 600;
+    padding: 9px 14px; margin: 8px 0 12px 0;
+}
 .dd-table { margin-top: 14px; max-height: 430px; overflow-y: auto; }
 .dd-head, .dd-row {
     display: grid; grid-template-columns: 2.1fr 1.5fr 1fr 1.2fr;
@@ -236,25 +241,57 @@ def render():
                 '<div class="dd-title">Order Status Overview</div>',
                 unsafe_allow_html=True
             )
-            st.caption(
-                "Orders submitted today" if selected_day == today
-                else f"Orders submitted on {day_text(selected_day)}"
+
+            period_text = (
+                f"Showing orders submitted <b>today</b>, {day_text(today)}"
+                if selected_day == today
+                else f"Showing orders submitted on <b>{day_text(selected_day)}, "
+                     f"{selected_day.year}</b>"
             )
+
+            st.markdown(
+                f'<div class="dd-period">{period_text}</div>',
+                unsafe_allow_html=True
+            )
+
+            def type_split(group):
+                walkin = sum(ui.is_walkin_id(o[0]) for o in group)
+                return len(group) - walkin, walkin
 
             bars = []
 
             for status in ALL_STATUSES:
 
-                status_count = sum(o[10] == status for o in day_orders)
+                group = [o for o in day_orders if o[10] == status]
+                online_n, walkin_n = type_split(group)
 
                 bars.append((
                     status,
-                    f"{status_count} order(s)",
-                    status_count / count if count else 0,
+                    f"{len(group)} order(s) · {online_n} online · "
+                    f"{walkin_n} walk-in",
+                    len(group) / count if count else 0,
                     ui.STATUS_BAR_COLORS.get(status, "#2563A8")
                 ))
 
             st.markdown(ui.bar_list(bars), unsafe_allow_html=True)
+
+            online_total, walkin_total = type_split(day_orders)
+
+            st.markdown(
+                '<div class="dd-title" style="margin-top:18px;">'
+                'By Order Type</div>',
+                unsafe_allow_html=True
+            )
+
+            st.markdown(
+                ui.bar_list([
+                    ("Online Orders", f"{online_total} order(s)",
+                     online_total / count if count else 0, "#1E6FB8"),
+                    ("Walk-In Orders", f"{walkin_total} order(s)",
+                     walkin_total / count if count else 0, "#6D4CC2"),
+                ]),
+                unsafe_allow_html=True
+            )
 
     with right_col:
 
@@ -281,7 +318,8 @@ def render():
 
                     rows += (
                         '<div class="dd-row">'
-                        f'<div><div class="dd-ref">{ui.ref(order[0])}</div>'
+                        f'<div><div class="dd-ref">{ui.ref(order[0])} '
+                        f'{ui.order_type_badge(order[0])}</div>'
                         f'<div class="dd-cust">{ui.esc(order[1])} · '
                         f'{ui.esc(order[4])}</div></div>'
                         f'<div>{ui.status_badge(order[10])}</div>'
