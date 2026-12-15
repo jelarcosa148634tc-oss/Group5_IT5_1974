@@ -4,7 +4,7 @@ A laundry shop management website built with **Python**, **Streamlit** and **SQL
 Customers order laundry online, staff handle the shop counter, and the admin manages
 the shop and reads the reports.
 
-> **Group 5 · IT 5 · University of Mindanao**
+> **Group 5 · IT 5 · University of Mindanao - Tagum City**
 
 ---
 
@@ -113,8 +113,7 @@ The database and its extra tables are created automatically the first time the a
 ### Default admin account
 
 The single admin account is created automatically on first run. Its email and password are
-defined at the top of `auth_store.py` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`). **Change them before
-using the system for real.**
+defined at the top of `auth_store.py` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`). **SAKONG SELP ILISAN NANI PAG PAG MAG SUPABASE NATA**
 
 ### Creating a staff account
 
@@ -150,7 +149,7 @@ Group5_IT5_1974/
 └── assets/               # Logos, icons and the login background
 ```
 
-> Keep `laundry.db` out of public repositories if it contains real customer data.
+> DILI NA E PUBLIC ANG `laundry.db` SA REPO KUNG TINOOD NA CUSTOMER'S DATA(reminder ra nako ni sir basin kalimot ko ba huhu).
 
 ---
 
