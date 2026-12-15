@@ -1,4 +1,5 @@
 import json
+import time
 
 import streamlit as st
 
@@ -6,6 +7,7 @@ from database import get_orders, get_all_services, receive_laundry
 import ui_kit as ui
 import confirm_remove
 import options_store as store
+import walkin_store
 from database import connect
 
 
@@ -138,6 +140,263 @@ def normalize(addons):
     ]
 
 
+MODE_CSS = """<style>
+[class*="st-key-rmode_"] button {
+    height: 54px !important; border-radius: 12px !important;
+    border: 2px solid #176B4A !important; background: #FFFFFF !important;
+    box-shadow: 0 2px 6px rgba(23, 107, 74, 0.12) !important;
+    transition: all 0.18s ease !important;
+}
+[class*="st-key-rmode_"] button p {
+    color: #176B4A !important; font-size: 17px !important;
+    font-weight: 800 !important;
+}
+[class*="st-key-rmode_"] button:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 14px rgba(23, 107, 74, 0.25) !important;
+}
+[class*="st-key-rmode_"] button[kind="primary"] {
+    background: #176B4A !important;
+}
+[class*="st-key-rmode_"] button[kind="primary"] p { color: #FFFFFF !important; }
+</style>"""
+
+
+def render_mode_buttons():
+    """Two big buttons: Online Orders / Walk-In Order."""
+
+    st.markdown(MODE_CSS, unsafe_allow_html=True)
+
+    if st.session_state.get("recv_mode") not in ("online", "walkin"):
+        st.session_state["recv_mode"] = "online"
+
+    def pick(mode):
+        st.session_state["recv_mode"] = mode
+
+    online_col, walkin_col = st.columns(2, gap="small")
+
+    for column, mode, label in (
+        (online_col, "online", "Online Orders"),
+        (walkin_col, "walkin", "New Walk-In Order"),
+    ):
+        with column:
+            with st.container(key=f"rmode_{mode}"):
+                st.button(
+                    label, key=f"rmode_btn_{mode}", on_click=pick,
+                    args=(mode,), use_container_width=True,
+                    type=("primary"
+                          if st.session_state["recv_mode"] == mode
+                          else "secondary")
+                )
+
+    return st.session_state["recv_mode"]
+
+
+def tidy(text):
+    """Remove extra spaces; fix ALL CAPS / all lower-case typing."""
+
+    text = " ".join(str(text).split())
+
+    if text and (text.islower() or text.isupper()):
+        text = text.title()
+
+    return text
+
+
+def full_name(first, last):
+    """Saved as 'Lastname, Firstname' (like the online orders)."""
+
+    first, last = tidy(first), tidy(last)
+
+    if first and last:
+        return f"{last}, {first}"
+
+    return last or first
+
+
+def render_walkin():
+    """Staff fills in a walk-in customer's order and weighs it right away."""
+
+    if st.session_state.pop("wi_reset", False):
+        for key in [k for k in st.session_state.keys()
+                    if str(k).startswith("wi_")]:
+            del st.session_state[key]
+
+    services = [sv for sv in get_all_services() if sv[4]]
+    payment_names = [
+        o["name"] for o in store.get_options(store.PAYMENT, only_active=True)
+    ] or ["Cash"]
+    detergent_names = [
+        o["name"] for o in store.get_options(store.DETERGENT, only_active=True)
+    ] or ["Standard"]
+    addon_options = store.get_options(store.ADDON, only_active=True)
+    addon_price = {o["name"]: o["price"] for o in addon_options}
+
+    if not services:
+        st.warning("No laundry service is available. Activate one first.")
+        return
+
+    next_label = walkin_store.label_for(walkin_store.todays_count() + 1)
+
+    left_col, right_col = st.columns([1.5, 1], gap="large")
+
+    with left_col:
+
+        with st.container(key="kc_walkin_form"):
+
+            ui.section_title("Walk-In Customer")
+            st.markdown(
+                f'<div style="color:#10132F;font-size:16px;font-weight:700;'
+                f'margin-bottom:8px;">This order will be numbered '
+                f'<b>{next_label}</b> (the number restarts every day at '
+                f'12:00 AM).</div>',
+                unsafe_allow_html=True
+            )
+
+            first_col, last_col = st.columns(2)
+
+            with first_col:
+                first_name = st.text_input("First Name", key="wi_first_name")
+
+            with last_col:
+                last_name = st.text_input("Last Name", key="wi_last_name")
+
+            name = full_name(first_name, last_name)
+            contact = st.text_input("Contact Number (optional)", key="wi_contact")
+            location = st.text_input("Location (optional)", key="wi_location")
+
+            service = st.selectbox(
+                "Laundry Service",
+                services,
+                format_func=lambda sv: f"{sv[1]} · ₱{float(sv[3]):,.2f} / kg",
+                key="wi_service"
+            )
+
+            detergent = st.selectbox(
+                "Detergent Preference", detergent_names, key="wi_detergent"
+            )
+
+            separate = st.checkbox(
+                "Separate whites and colored clothes", key="wi_separate"
+            )
+
+            chosen = st.multiselect(
+                "Add-ons",
+                list(addon_price.keys()),
+                format_func=lambda n: addon_label(n, addon_price),
+                key="wi_addons"
+            )
+
+            addons = []
+
+            for addon_name in chosen:
+
+                if addon_name == HANGER:
+
+                    mode = st.radio(
+                        "Hanger Service Option",
+                        ["Per Piece (+₱5 each)", "Per Load (+₱30)"],
+                        key="wi_hanger_mode"
+                    )
+
+                    if mode.startswith("Per Piece"):
+                        qty = st.number_input(
+                            "Number of Clothes", min_value=1, max_value=100,
+                            value=1, step=1, key="wi_hanger_qty"
+                        )
+                        addons.append(
+                            {"name": HANGER, "price": 5.0, "quantity": int(qty)}
+                        )
+                    else:
+                        addons.append(
+                            {"name": HANGER, "price": 30.0, "quantity": 1}
+                        )
+
+                else:
+                    addons.append({
+                        "name": addon_name,
+                        "price": float(addon_price.get(addon_name, 0)),
+                        "quantity": 1
+                    })
+
+            notes = st.text_area("Special Instructions (optional)", key="wi_notes")
+
+            payment_pref = st.selectbox(
+                "Payment Preference", payment_names, key="wi_payment"
+            )
+
+    with right_col:
+
+        with st.container(key="kc_sticky"):
+
+            ui.section_title("Weigh Laundry")
+
+            weight = st.number_input(
+                "Actual Laundry Weight (kg)", min_value=0.0, max_value=100.0,
+                value=0.0, step=0.1, key="wi_weight"
+            )
+
+            service_amount = weight * float(service[3])
+            addons_amount = sum(
+                a["price"] * a["quantity"] for a in addons
+            )
+            final_amount = service_amount + addons_amount
+
+            st.markdown(
+                ui.receipt([
+                    (
+                        f"Laundry ({weight:.1f} kg × ₱{float(service[3]):.2f})",
+                        ui.peso(service_amount)
+                    ),
+                    (f"Add-ons ({len(addons)})", ui.peso(addons_amount)),
+                ])
+                + ui.money_box(
+                    "Final Laundry Charge", ui.peso(final_amount),
+                    "Laundry charge + add-ons"
+                ),
+                unsafe_allow_html=True
+            )
+
+            if st.button("Save Walk-In Order", type="primary",
+                         use_container_width=True, key="wi_save"):
+
+                signature = (
+                    name, contact.strip(), service[0], round(weight, 2),
+                    tuple((a["name"], a["quantity"]) for a in addons),
+                    payment_pref
+                )
+                last = st.session_state.get("walkin_last_save")
+
+                if not first_name.strip() or not last_name.strip():
+                    confirm_remove.show_notice(
+                        "Please enter the customer's first name and last name."
+                    )
+
+                elif (last and last[0] == signature
+                        and time.time() - last[1] < 60):
+                    pass
+
+                elif weight <= 0:
+                    confirm_remove.show_notice(
+                        "Please enter the laundry weight (more than 0 kg)."
+                    )
+
+                else:
+                    st.session_state["walkin_last_save"] = (signature, time.time())
+
+                    order_id, label = walkin_store.create_walkin_order(
+                        name.strip(), contact.strip(), service, weight,
+                        final_amount, notes.strip(), separate, detergent,
+                        payment_pref, location.strip(), addons
+                    )
+
+                    st.session_state["walkin_flash"] = (
+                        f"Walk-in order {label} was saved for {name}."
+                    )
+                    st.session_state["wi_reset"] = True
+                    st.rerun()
+
+
 def render():
 
     ui.load_ui_css("staff")
@@ -154,6 +413,19 @@ def render():
             received_flash,
             "The customer can now proceed with payment at the shop."
         )
+
+    walkin_flash = st.session_state.pop("walkin_flash", None)
+
+    if walkin_flash:
+        confirm_remove.show_success(
+            walkin_flash,
+            "The order is now Laundry Received. The customer can pay at "
+            "Payments."
+        )
+
+    if render_mode_buttons() == "walkin":
+        render_walkin()
+        return
 
     orders = get_orders()
 
