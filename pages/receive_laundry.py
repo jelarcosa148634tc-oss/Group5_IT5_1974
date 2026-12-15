@@ -217,10 +217,7 @@ def full_name(first, last):
 def render_walkin():
     """Staff fills in a walk-in customer's order and weighs it right away."""
 
-    if st.session_state.pop("wi_reset", False):
-        for key in [k for k in st.session_state.keys()
-                    if str(k).startswith("wi_")]:
-            del st.session_state[key]
+    ver = st.session_state.get("walkin_form_ver", 0)
 
     services = [sv for sv in get_all_services() if sv[4]]
     payment_names = [
@@ -256,35 +253,35 @@ def render_walkin():
             first_col, last_col = st.columns(2)
 
             with first_col:
-                first_name = st.text_input("First Name", key="wi_first_name")
+                first_name = st.text_input("First Name", key=f"wi{ver}_first_name")
 
             with last_col:
-                last_name = st.text_input("Last Name", key="wi_last_name")
+                last_name = st.text_input("Last Name", key=f"wi{ver}_last_name")
 
             name = full_name(first_name, last_name)
-            contact = st.text_input("Contact Number (optional)", key="wi_contact")
-            location = st.text_input("Location (optional)", key="wi_location")
+            contact = st.text_input("Contact Number (optional)", key=f"wi{ver}_contact")
+            location = st.text_input("Location (optional)", key=f"wi{ver}_location")
 
             service = st.selectbox(
                 "Laundry Service",
                 services,
                 format_func=lambda sv: f"{sv[1]} · ₱{float(sv[3]):,.2f} / kg",
-                key="wi_service"
+                key=f"wi{ver}_service"
             )
 
             detergent = st.selectbox(
-                "Detergent Preference", detergent_names, key="wi_detergent"
+                "Detergent Preference", detergent_names, key=f"wi{ver}_detergent"
             )
 
             separate = st.checkbox(
-                "Separate whites and colored clothes", key="wi_separate"
+                "Separate whites and colored clothes", key=f"wi{ver}_separate"
             )
 
             chosen = st.multiselect(
                 "Add-ons",
                 list(addon_price.keys()),
                 format_func=lambda n: addon_label(n, addon_price),
-                key="wi_addons"
+                key=f"wi{ver}_addons"
             )
 
             addons = []
@@ -296,13 +293,13 @@ def render_walkin():
                     mode = st.radio(
                         "Hanger Service Option",
                         ["Per Piece (+₱5 each)", "Per Load (+₱30)"],
-                        key="wi_hanger_mode"
+                        key=f"wi{ver}_hanger_mode"
                     )
 
                     if mode.startswith("Per Piece"):
                         qty = st.number_input(
                             "Number of Clothes", min_value=1, max_value=100,
-                            value=1, step=1, key="wi_hanger_qty"
+                            value=1, step=1, key=f"wi{ver}_hanger_qty"
                         )
                         addons.append(
                             {"name": HANGER, "price": 5.0, "quantity": int(qty)}
@@ -319,10 +316,10 @@ def render_walkin():
                         "quantity": 1
                     })
 
-            notes = st.text_area("Special Instructions (optional)", key="wi_notes")
+            notes = st.text_area("Special Instructions (optional)", key=f"wi{ver}_notes")
 
             payment_pref = st.selectbox(
-                "Payment Preference", payment_names, key="wi_payment"
+                "Payment Preference", payment_names, key=f"wi{ver}_payment"
             )
 
     with right_col:
@@ -333,7 +330,7 @@ def render_walkin():
 
             weight = st.number_input(
                 "Actual Laundry Weight (kg)", min_value=0.0, max_value=100.0,
-                value=0.0, step=0.1, key="wi_weight"
+                value=0.0, step=0.1, key=f"wi{ver}_weight"
             )
 
             service_amount = weight * float(service[3])
@@ -358,7 +355,7 @@ def render_walkin():
             )
 
             if st.button("Save Walk-In Order", type="primary",
-                         use_container_width=True, key="wi_save"):
+                         use_container_width=True, key=f"wi{ver}_save"):
 
                 signature = (
                     name, contact.strip(), service[0], round(weight, 2),
@@ -391,9 +388,9 @@ def render_walkin():
                     )
 
                     st.session_state["walkin_flash"] = (
-                        f"Walk-in order {label} was saved for {name}."
+                        f"Walk-in order {label} was created for {name}."
                     )
-                    st.session_state["wi_reset"] = True
+                    st.session_state["walkin_form_ver"] = ver + 1
                     st.rerun()
 
 
