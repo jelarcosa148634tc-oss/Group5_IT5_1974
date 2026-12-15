@@ -19,6 +19,7 @@ the shop and reads the reports.
 **Project Members**
 
 - Baguio, Lea T.
+- Bregole, Stephen John U.
 - Cudal, Ruel Shepherd C.
 - Guibelondo, Rymich T.
 - Gumana, Meryll Jon N.
