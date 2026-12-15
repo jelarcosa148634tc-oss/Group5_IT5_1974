@@ -3,6 +3,8 @@ import streamlit as st
 from database import get_orders, record_payment
 import ui_kit as ui
 import options_store as store
+import confirm_remove
+from database import connect
 
 
 def column_value(order, index, default=None):
@@ -12,9 +14,212 @@ def column_value(order, index, default=None):
     return default
 
 
+def scroll_box(height=640):
+    """A box with its own scroll bar, so long lists do not stretch the page.
+    Falls back to a normal container on very old Streamlit versions."""
+
+    try:
+        return st.container(height=height, border=False)
+    except TypeError:
+        return st.container()
+
+
+def toggle_open(order_id):
+    """Only one payment form is open at a time: opening one closes the
+    other; pressing the open one again closes it."""
+
+    if st.session_state.get("payments_open") == order_id:
+        st.session_state["payments_open"] = None
+    else:
+        st.session_state["payments_open"] = order_id
+
+
+def cancel_order_record(order_id, label):
+    """Cancel an order that has not been paid yet."""
+
+    with connect() as conn:
+        cursor = conn.execute("""
+            UPDATE orders
+            SET status = 'Cancelled'
+            WHERE id = ?
+            AND payment_status != 'Paid'
+            AND status NOT IN ('Claimed', 'Cancelled')
+        """, (order_id,))
+        conn.commit()
+
+    if cursor.rowcount:
+        return True, f"{label} was cancelled."
+
+    return False, "This order can no longer be cancelled."
+
+
+def render_unpaid_card(order):
+
+    order_id = order[0]
+    customer_name = order[1]
+    service_name = order[4]
+    actual_kg = float(order[6] or 0)
+    total_amount = float(order[7] or 0)
+
+    with st.container(key=f"kc_unpaid_{order_id}"):
+
+        st.markdown(
+            '<div class="k-top"><div>'
+            f'<div class="k-ref">{ui.ref(order_id)} — '
+            f'{ui.esc(customer_name)}</div>'
+            f'<div class="k-date">{ui.esc(service_name)} · '
+            f'{actual_kg:.1f} kg</div>'
+            '</div><div class="k-side">'
+            f'<div class="k-amount">{ui.peso(total_amount)}</div>'
+            f'{ui.order_type_badge(order_id)}'
+            f'{ui.payment_badge("Unpaid")}'
+            '</div></div>',
+            unsafe_allow_html=True
+        )
+
+        is_open = st.session_state.get("payments_open") == order_id
+        payment_key = f"payment_form_{order_id}"
+
+        pay_col, cancel_col = st.columns([3, 1])
+
+        with pay_col:
+            st.button(
+                "Close" if is_open else "Record Payment",
+                key=f"open_{order_id}",
+                type="secondary" if is_open else "primary",
+                on_click=toggle_open,
+                args=(order_id,),
+                use_container_width=True
+            )
+
+        with cancel_col:
+            with st.container(key=f"remove_cancelorder_{order_id}"):
+                if st.button(
+                    "Cancel Order",
+                    key=f"cancel_order_btn_{order_id}",
+                    use_container_width=True
+                ):
+                    label = ui.ref(order_id)
+
+                    def remover(oid=order_id, text=label):
+                        return cancel_order_record(oid, text)
+
+                    confirm_remove.ask_to_confirm(
+                        "Are you sure you want to cancel this order?",
+                        f"{label} — {customer_name}",
+                        "Use this when the customer no longer wants the "
+                        "laundry service. It cannot be undone.",
+                        "Yes, cancel order",
+                        remover,
+                        "payments_flash"
+                    )
+
+        if is_open:
+            with st.container(key=f"payopen_{order_id}"):
+                render_payment_form(order, payment_key)
+
+
+def render_payment_form(order, payment_key):
+
+    order_id = order[0]
+    total_amount = float(order[7] or 0)
+
+    st.divider()
+    st.markdown("#### Record Customer Payment")
+
+    with st.form(key=f"form_{order_id}"):
+
+        preferred = column_value(order, 14, "Cash")
+        method_options = [
+            o["name"]
+            for o in store.get_options(store.PAYMENT, only_active=True)
+        ] or ["Cash", "GCash", "Maya"]
+
+        if preferred not in method_options:
+            method_options.append(preferred)
+
+        payment_method = st.selectbox(
+            "Payment Method (actually used)",
+            method_options,
+            index=method_options.index(preferred),
+            key=f"method_{order_id}"
+        )
+
+        amount_received = st.number_input(
+            "Amount Received (₱)",
+            min_value=0.0,
+            value=total_amount,
+            step=10.0,
+            key=f"amount_{order_id}"
+        )
+
+        change = max(0, amount_received - total_amount)
+
+        st.markdown(f"**Total Amount:** ₱{total_amount:,.2f}")
+        st.markdown(f"**Change:** ₱{change:,.2f}")
+
+        submitted = st.form_submit_button(
+            "Confirm Payment",
+            type="primary",
+            use_container_width=True
+        )
+
+    if submitted:
+
+        if amount_received < total_amount:
+            st.error("Amount received is insufficient.")
+
+        elif record_payment(order_id, payment_method, amount_received):
+            st.session_state["payments_open"] = None
+            st.session_state["payments_flash"] = (
+                f"Payment for {ui.ref(order_id)} recorded successfully!"
+            )
+            st.rerun()
+
+        else:
+            st.error(
+                "Payment could not be recorded. Please refresh and try again."
+            )
+
+
 def render():
 
     ui.load_ui_css("staff")
+    confirm_remove.load_css()
+    st.markdown(
+        """<style>
+[data-testid="stMain"] div[class*="st-key-open_"] button {
+    height: 52px !important; min-height: 52px !important;
+}
+div[class*="st-key-payopen_"] {
+    animation: payOpen 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    transform-origin: top center;
+}
+@keyframes payOpen {
+    0%   { opacity: 0; transform: translateY(-18px) scale(0.97); }
+    60%  { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+div[class*="st-key-kc_unpaid_"] {
+    transition: box-shadow 0.35s ease, border-color 0.35s ease,
+                transform 0.35s ease !important;
+}
+div[class*="st-key-kc_unpaid_"]:has(div[class*="st-key-payopen_"]) {
+    border-color: #238B57 !important;
+    box-shadow: 0 0 0 3px rgba(35, 139, 87, 0.22),
+                0 12px 28px rgba(23, 107, 74, 0.22) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    div[class*="st-key-payopen_"] { animation: none; }
+}
+</style>""",
+        unsafe_allow_html=True
+    )
+
+    flash = st.session_state.pop("payments_flash", None)
+
+    if flash:
+        confirm_remove.show_success(flash)
 
     ui.page_header(
         "Laundry Payments",
@@ -75,7 +280,6 @@ def render():
         },
     ])
 
-    ui.section_title("Unpaid Orders", len(unpaid_orders))
 
     if not unpaid_orders:
 
@@ -83,124 +287,26 @@ def render():
 
     else:
 
-        for order in unpaid_orders:
+        online_unpaid = [o for o in unpaid_orders if not ui.is_walkin_id(o[0])]
+        walkin_unpaid = [o for o in unpaid_orders if ui.is_walkin_id(o[0])]
 
-            order_id = order[0]
-            customer_name = order[1]
-            service_name = order[4]
-            actual_kg = float(order[6] or 0)
-            total_amount = float(order[7] or 0)
+        online_col, walkin_col = st.columns(2, gap="large")
 
-            with st.container(key=f"kc_unpaid_{order_id}"):
+        for column, title, group in (
+            (online_col, "Online Orders", online_unpaid),
+            (walkin_col, "Walk-In Orders", walkin_unpaid),
+        ):
+            with column:
 
-                st.markdown(
-                    '<div class="k-top"><div>'
-                    f'<div class="k-ref">{ui.ref(order_id)} — '
-                    f'{ui.esc(customer_name)}</div>'
-                    f'<div class="k-date">{ui.esc(service_name)} · '
-                    f'{actual_kg:.1f} kg</div>'
-                    '</div><div class="k-side">'
-                    f'<div class="k-amount">{ui.peso(total_amount)}</div>'
-                    f'{ui.payment_badge("Unpaid")}'
-                    '</div></div>',
-                    unsafe_allow_html=True
-                )
+                ui.section_title(title, len(group))
 
-                payment_key = f"payment_form_{order_id}"
+                if not group:
+                    st.info(f"No unpaid {title.lower()}.")
 
-                if st.button(
-                    "Record Payment",
-                    key=f"open_{order_id}",
-                    type="primary",
-                    use_container_width=True
-                ):
-                    st.session_state[payment_key] = True
-
-                if st.session_state.get(payment_key, False):
-
-                    st.divider()
-                    st.markdown("#### Record Customer Payment")
-
-                    with st.form(key=f"form_{order_id}"):
-
-                        preferred = column_value(order, 14, "Cash")
-                        method_options = [
-                            o["name"]
-                            for o in store.get_options(
-                                store.PAYMENT, only_active=True
-                            )
-                        ] or ["Cash", "GCash", "Maya"]
-
-                        if preferred not in method_options:
-                            method_options.append(preferred)
-
-                        payment_method = st.selectbox(
-                            "Payment Method (actually used)",
-                            method_options,
-                            index=method_options.index(preferred),
-                            key=f"method_{order_id}"
-                        )
-
-                        amount_received = st.number_input(
-                            "Amount Received (₱)",
-                            min_value=0.0,
-                            value=total_amount,
-                            step=10.0,
-                            key=f"amount_{order_id}"
-                        )
-
-                        change = max(
-                            0,
-                            amount_received - total_amount
-                        )
-
-                        st.markdown(
-                            f"**Total Amount:** ₱{total_amount:,.2f}"
-                        )
-
-                        st.markdown(
-                            f"**Change:** ₱{change:,.2f}"
-                        )
-
-                        submitted = st.form_submit_button(
-                            "Confirm Payment",
-                            type="primary",
-                            use_container_width=True
-                        )
-
-                        if submitted:
-
-                            if amount_received < total_amount:
-
-                                st.error(
-                                    "Amount received is insufficient."
-                                )
-
-                            else:
-
-                                success = record_payment(
-                                    order_id,
-                                    payment_method,
-                                    amount_received
-                                )
-
-                                if success:
-
-                                    st.session_state[payment_key] = False
-
-                                    st.success(
-                                        f"Payment for {ui.ref(order_id)} "
-                                        "recorded successfully!"
-                                    )
-
-                                    st.rerun()
-
-                                else:
-
-                                    st.error(
-                                        "Payment could not be recorded. "
-                                        "Please refresh and try again."
-                                    )
+                else:
+                    with scroll_box(620):
+                        for order in group:
+                            render_unpaid_card(order)
 
     ui.section_title("Payment History", len(paid_orders))
 
@@ -224,7 +330,8 @@ def render():
                     f"Payment Method: {ui.esc(method)} · "
                     f"Paid on {ui.esc(paid_at)}",
                 ],
-                f'<div class="k-amount">{ui.peso(order[7] or 0)}</div>'
+                ui.order_type_badge(order[0])
+                + f'<div class="k-amount">{ui.peso(order[7] or 0)}</div>'
                 + ui.payment_badge("Paid")
             )
 
