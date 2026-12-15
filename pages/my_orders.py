@@ -1,4 +1,5 @@
 import streamlit as st
+import walkin_store
 import json
 import html
 from datetime import date, datetime
@@ -1141,7 +1142,7 @@ def render(page="Active Orders"):
 
     load_order_css()
 
-    orders = get_orders()
+    orders = walkin_store.online_only(get_orders())
 
     if page == "Active Orders":
 
