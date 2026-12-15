@@ -4,6 +4,7 @@ from database import get_orders, record_payment
 import ui_kit as ui
 import options_store as store
 import confirm_remove
+import period_bar
 from database import connect
 
 
@@ -226,7 +227,20 @@ div[class*="st-key-kc_unpaid_"]:has(div[class*="st-key-payopen_"]) {
         "Manage customer payments and payment records."
     )
 
-    orders = get_orders()
+    period, custom_range, period_label = period_bar.render("pay")
+
+    orders = period_bar.filter_by_period(
+        get_orders(), period, custom_range=custom_range
+    )
+
+    if period != "All Time":
+        st.markdown(
+            f'<div style="background:#EAF2FD;border:1px solid #C5D9F2;'
+            f'border-radius:10px;color:#10132F;font-size:16px;font-weight:600;'
+            f'padding:9px 14px;margin:6px 0 12px 0;">Showing orders submitted: '
+            f'<b>{ui.esc(period_label)}</b></div>',
+            unsafe_allow_html=True
+        )
 
     unpaid_orders = [
         order for order in orders
