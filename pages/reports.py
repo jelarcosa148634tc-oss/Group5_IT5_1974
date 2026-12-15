@@ -497,6 +497,10 @@ def count_by(orders, getter):
     return counts
 
 
+def order_type_name(order):
+    return "Walk-In Order" if ui.is_walkin_id(order[0]) else "Online Order"
+
+
 def actual_payment_method(order):
     """What the customer really paid with; before payment, what they chose."""
 
@@ -515,6 +519,11 @@ def preference_cards(orders):
 
     cards = []
 
+    cards.append(pie_card(
+        "Order Type", "Online orders compared with walk-in customers.",
+        ["Online Order", "Walk-In Order"], count_by(orders, order_type_name)
+    ))
+
     service_names = [s[1] for s in get_all_services()]
     cards.append(pie_card(
         "Laundry Service", "Which service customers choose most.",
@@ -527,7 +536,6 @@ def preference_cards(orders):
         detergent_names,
         count_by(orders, lambda o: (o[13] if len(o) > 13 and o[13] else "Standard"))
     ))
-
     payment_names = [o["name"] for o in store.get_options(store.PAYMENT)]
     cards.append(pie_card(
         "Payment Preference",
@@ -703,6 +711,29 @@ def render():
             "note": "Completed orders",
             "icon": "red_clipboard.png",
             "start": "#4C3FA3", "end": "#6455C7",
+        },
+    ])
+
+    online_orders = [o for o in orders if not ui.is_walkin_id(o[0])]
+    walkin_orders = [o for o in orders if ui.is_walkin_id(o[0])]
+
+    def paid_total(group):
+        return sum((o[7] or 0) for o in group if o[11] == "Paid")
+
+    ui.stat_cards([
+        {
+            "title": "Online Orders",
+            "value": len(online_orders),
+            "note": f"{ui.peso(paid_total(online_orders))} from paid orders",
+            "icon": "file.png",
+            "start": "#1E6FB8", "end": "#2F80D0",
+        },
+        {
+            "title": "Walk-In Orders",
+            "value": len(walkin_orders),
+            "note": f"{ui.peso(paid_total(walkin_orders))} from paid orders",
+            "icon": "user.png",
+            "start": "#6D4CC2", "end": "#8660DC",
         },
     ])
 
