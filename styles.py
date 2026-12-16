@@ -1,4 +1,3 @@
-
 import streamlit as st
 
 
@@ -36,10 +35,25 @@ def load_styles():
             color: #10132F;
         }
 
+        .stApp,
         [data-testid="stAppViewContainer"],
         [data-testid="stMain"],
+        [data-testid="stBottom"],
         .main {
             background-color: #BFEAF5 !important;
+        }
+
+        [data-testid="stHeader"] {
+            background: transparent !important;
+        }
+
+        html body [data-testid="stMainBlockContainer"] {
+            padding-top: 3rem !important;
+        }
+
+        html body [data-testid="stMainBlockContainer"] h1 {
+            padding-top: 0 !important;
+            margin-top: 0 !important;
         }
 
         .main .block-container {
@@ -62,6 +76,18 @@ def load_styles():
 
         [data-testid="stSidebar"] * {
             color: #FFFFFF;
+        }
+
+        [data-testid="stSidebar"],
+        [data-testid="stSidebarContent"],
+        [data-testid="stSidebarUserContent"] {
+            overflow-x: clip !important;
+        }
+
+        [data-testid="stSidebar"] button,
+        [data-testid="stSidebar"] button > div {
+            box-sizing: border-box !important;
+            max-width: 100% !important;
         }
 
         [data-testid="stSidebar"] h1,

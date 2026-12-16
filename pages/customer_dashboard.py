@@ -28,7 +28,11 @@ def get_image_data(filename):
 def load_dashboard_css():
     st.markdown(
         """<style>
-.block-container { background-color: #EAF5FC; padding-top: 30px; }
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+.main { background-color: #BFEAF5 !important; }
+[data-testid="stHeader"] { background: transparent !important; }
+.block-container { background-color: transparent !important; }
 h1, h2, h3, p { font-family: 'DM Sans', sans-serif; }
 
 [class*="st-key-dash_card_"] {
