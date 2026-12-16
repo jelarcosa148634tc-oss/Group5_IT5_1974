@@ -103,10 +103,10 @@ cd Group5_IT5_1974
 pip install streamlit
 
 # 3. run the customer website
-streamlit python -m streamlit run index.py --server.port 8501
+py -m streamlit run index.py --server.port 8501
 
 # 4. in a second terminal, run the admin / staff portal
-streamlit python -m streamlit run portal.py --server.port 8502
+py -m streamlit run portal.py --server.port 8502
 ```
 
 The database and its extra tables are created automatically the first time the apps run.
