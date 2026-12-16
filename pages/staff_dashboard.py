@@ -209,7 +209,11 @@ def render():
         return sum(order[10] == status for order in scope)
 
     walkin_count = sum(o[0] in walkin_ids for o in scope)
-    revenue = sum((o[7] or 0) for o in scope if o[11] == "Paid")
+    online_count = len(scope) - walkin_count
+    processing_count = count("Processing") + count("Folding / Pressing")
+    revenue = sum((o[7] or 0) for o in scope
+                  if o[11] == "Paid" and o[10] != "Cancelled")
+    cancelled_n, cancelled_total = ui.cancelled_value(scope)
 
     if selected == ALL_TIME:
         scope_text = "All time"
@@ -232,15 +236,16 @@ def render():
         ui.stat_cards([
             {
                 "title": "Online Orders",
-                "value": count("Online Order Submitted"),
-                "note": "Waiting for drop-off",
+                "value": online_count,
+                "note": f"Placed online · {count('Online Order Submitted')} "
+                        "waiting for drop-off",
                 "icon": "file.png",
                 "start": "#1E6FB8", "end": "#2F80D0",
             },
             {
                 "title": "Walk-In Orders",
                 "value": walkin_count,
-                "note": scope_text,
+                "note": "Placed at the shop counter",
                 "icon": "user.png",
                 "start": "#6D4CC2", "end": "#8660DC",
             },
@@ -253,8 +258,8 @@ def render():
             },
             {
                 "title": "Processing",
-                "value": count("Processing"),
-                "note": "Washing and drying",
+                "value": processing_count,
+                "note": "Washing, drying, folding",
                 "icon": "sync.png",
                 "start": "#B94F06", "end": "#D9690F",
             },
@@ -275,7 +280,10 @@ def render():
                 '<div class="rv-title">Total Recorded Revenue</div>'
                 f'<div class="rv-value">{ui.peso(revenue)}</div>'
                 f'<div class="rv-note">From paid orders · '
-                f'{ui.esc(scope_text)}</div>',
+                f'{ui.esc(scope_text)}</div>'
+                f'<div class="rv-note" style="margin-top:8px;color:#991B1B;'
+                f'font-weight:700;">Cancelled: {ui.peso(cancelled_total)} '
+                f'(estimated, not earned)</div>',
                 unsafe_allow_html=True
             )
 
@@ -287,7 +295,8 @@ def render():
                     '<div class="dd-title">Total Orders</div>'
                     f'<div class="mini-value" style="color:#10132F;">'
                     f'{len(scope)}</div>'
-                    f'<div class="rv-note">Submitted orders</div>',
+                    f'<div class="rv-note" style="color:#991B1B;font-weight:800;">'
+                    f'{cancelled_n} cancelled</div>',
                     unsafe_allow_html=True
                 )
 

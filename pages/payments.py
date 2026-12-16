@@ -116,7 +116,6 @@ def render_unpaid_card(order):
                     )
 
         if is_open:
-            # keyed wrapper so the form can slide open (see the CSS)
             with st.container(key=f"payopen_{order_id}"):
                 render_payment_form(order, payment_key)
 
@@ -131,8 +130,6 @@ def render_payment_form(order, payment_key):
 
     with st.form(key=f"form_{order_id}"):
 
-        # the customer may pay differently from what they chose online,
-        # so staff picks the method actually used
         preferred = column_value(order, 14, "Cash")
         method_options = [
             o["name"]
@@ -265,7 +262,6 @@ div[class*="st-key-kc_unpaid_"]:has(div[class*="st-key-payopen_"]) {
         for order in unpaid_orders
     )
 
-    # PAYMENT SUMMARY CARDS
     ui.stat_cards([
         {
             "title": "Total Payments",
@@ -297,7 +293,6 @@ div[class*="st-key-kc_unpaid_"]:has(div[class*="st-key-payopen_"]) {
         },
     ])
 
-    # UNPAID ORDERS (Online on the left, Walk-In on the right)
 
     if not unpaid_orders:
 
@@ -326,8 +321,6 @@ div[class*="st-key-kc_unpaid_"]:has(div[class*="st-key-payopen_"]) {
                         for order in group:
                             render_unpaid_card(order)
 
-    # PAYMENT HISTORY + CANCELLED ORDERS (same table design as the
-    # Recent Laundry Orders list of the dashboard)
     st.markdown("""<style>
 .dd-title {
     display: flex; align-items: center; gap: 10px;
