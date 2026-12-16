@@ -69,12 +69,6 @@ def navigate_to(page):
 if "customer_navigation" not in st.session_state:
     st.session_state["customer_navigation"] = "Dashboard"
 
-
-# =====================================================
-# CUSTOMER SIDEBAR
-# (this app is for customers only: Staff and Admin use portal.py)
-# =====================================================
-
 if logo_file:
 
     mime = "jpeg" if logo_file.suffix.lower() in (".jpg", ".jpeg") else "png"
@@ -90,7 +84,7 @@ if logo_file:
             display: flex;
             justify-content: center;
             align-items: center;
-            margin: 0 auto 1px auto;
+            margin: 0 auto -62px auto;
             padding: 0;
             transform: translateY(-70px);
         ">
@@ -98,7 +92,7 @@ if logo_file:
                 src="data:image/{mime};base64,{logo_base64}"
                 style="
                     display: block;
-                    width: 210px;
+                    width: 190px;
                     height: auto;
                     object-fit: contain;
                     margin: 0 auto;
@@ -166,10 +160,6 @@ for index, (label, filename) in enumerate(navigation_items):
     background = "#BFEAF5" if active else "transparent"
     text_color = "#10132F" if active else "#FFFFFF"
 
-    # same position for every navigation button
-    icon_left = "14px"
-    text_left = "52px"
-
     css += f"""
     .st-key-sidebar_nav_{index} {{
         width: 100%;
@@ -178,11 +168,11 @@ for index, (label, filename) in enumerate(navigation_items):
     .st-key-sidebar_nav_{index} button {{
         position: relative !important;
         width: 100% !important;
-        min-height: 42px !important;
+        min-height: 50px !important;
         background: {background} !important;
         border: none !important;
-        border-radius: 9px !important;
-        padding: 5px 10px !important;
+        border-radius: 14px !important;
+        padding: 6px 12px !important;
         box-shadow: none !important;
         display: flex !important;
         justify-content: flex-start !important;
@@ -194,14 +184,14 @@ for index, (label, filename) in enumerate(navigation_items):
         display: flex !important;
         justify-content: flex-start !important;
         align-items: center !important;
-        padding-left: {text_left} !important;
+        padding-left: 58px !important;
         text-align: left !important;
     }}
 
     .st-key-sidebar_nav_{index} button p {{
         color: {text_color} !important;
-        font-size: 15px !important;
-        font-weight: 600 !important;
+        font-size: 16.5px !important;
+        font-weight: 700 !important;
         text-align: left !important;
         margin: 0 !important;
     }}
@@ -213,7 +203,6 @@ for index, (label, filename) in enumerate(navigation_items):
     .st-key-sidebar_nav_{index} button:hover p {{
         color: #FFFFFF !important;
     }}
-
     """
 
     if image_data:
@@ -221,19 +210,41 @@ for index, (label, filename) in enumerate(navigation_items):
         .st-key-sidebar_nav_{index} button::before {{
             content: "";
             position: absolute;
-            left: {icon_left};
+            left: 12px;
             top: 50%;
             transform: translateY(-50%);
-            width: 27px;
-            height: 27px;
+            width: 36px;
+            height: 36px;
+            box-sizing: border-box;
+            padding: 6px;
+            border-radius: 11px;
+            background-color: #FFFFFF;
             background-image: url("{image_data}");
+            background-origin: content-box;
             background-size: contain;
             background-repeat: no-repeat;
             background-position: center;
+            box-shadow: 0 3px 9px rgba(0,0,0,.28);
         }}
         """
 
-css += "</style>"
+css += """
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.45rem; }
+.st-key-sidebar_nav_0 { margin-top: 4px; }
+.st-key-customer_logout button {
+    background: rgba(255,255,255,.14) !important;
+    border: 1px solid rgba(255,255,255,.45) !important;
+    border-radius: 9px !important;
+    min-height: 42px !important;
+    margin-top: 10px !important;
+}
+.st-key-customer_logout button p {
+    color: #FFFFFF !important; font-size: 15px !important;
+    font-weight: 700 !important;
+}
+.st-key-customer_logout button:hover { background: #B42318 !important; }
+</style>"""
+
 
 st.sidebar.markdown(css, unsafe_allow_html=True)
 
@@ -259,9 +270,19 @@ for index, (label, filename) in enumerate(
     )
 
 
-# =====================================================
-# MAIN PAGE CONTENT
-# =====================================================
+def log_out_customer():
+    customer_auth.logout()
+    st.session_state["customer_navigation"] = "Dashboard"
+
+
+if customer_auth.current_user():
+    st.sidebar.button(
+        "Log out",
+        key="customer_logout",
+        use_container_width=True,
+        on_click=log_out_customer
+    )
+
 
 customer_ui.render_topbar()
 

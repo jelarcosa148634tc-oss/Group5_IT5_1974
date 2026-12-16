@@ -1,9 +1,3 @@
-"""Customer website: login / register pop-up, profile in the header and the
-"login first" lock of the New Laundry page.
-
-Lives in the project ROOT (next to customer_auth.py).
-"""
-
 import base64
 import html
 from pathlib import Path
@@ -33,11 +27,36 @@ def logo_data():
 
     return _LOGO["url"]
 
-
 CSS = """<style>
 div.st-key-topbar_box {
     position: fixed !important; top: 8px; right: 96px; z-index: 999990;
     width: 240px;
+}
+div.st-key-topbar_bar {
+    position: fixed !important; top: 0; left: 0; right: 0; height: 62px;
+    z-index: 999980; background: #FFFFFF; pointer-events: none;
+    border-bottom: 1px solid #D5E3EF;
+    box-shadow: 0 2px 10px rgba(16,19,47,.08);
+}
+div.st-key-topbar_box { top: 8px !important; }
+html body [data-testid="stMainBlockContainer"] { padding-top: 4.5rem !important; }
+div.st-key-topbar_edit {
+    position: fixed !important; top: 8px; right: 348px; z-index: 999990;
+    width: 150px;
+}
+div.st-key-topbar_edit button {
+    min-height: 46px !important; border-radius: 999px !important;
+    background: #0B1033 !important; border: none !important;
+    box-shadow: 0 4px 14px rgba(16,19,47,.18) !important;
+}
+div.st-key-topbar_edit button p {
+    color: #FFFFFF !important; font-size: 15px !important;
+    font-weight: 800 !important;
+}
+div.st-key-topbar_edit button:hover { background: #1B3A7A !important; }
+div.st-key-topbar_box [data-testid="stPopover"] button::after {
+    content: "\2304"; position: absolute; right: 16px; top: 38%;
+    transform: translateY(-50%); color: #64748B; font-size: 22px; font-weight: 800;
 }
 div.st-key-topbar_box [data-testid="stPopover"] { width: 100% !important; }
 div.st-key-topbar_box [data-testid="stPopover"] button,
@@ -270,13 +289,25 @@ def open_login():
     st.session_state["cu_view"] = "login"
     login_dialog()
 
-
 def render_topbar():
-    """Profile (or the Log In button) in the header, top right."""
+    """White header: Edit Profile + the customer's name (or Log In button)."""
 
     st.markdown(CSS, unsafe_allow_html=True)
 
     user = auth.current_user()
+
+    with st.container(key="topbar_bar"):
+        st.markdown("", unsafe_allow_html=True)
+
+    if user:
+        with st.container(key="topbar_edit"):
+            if st.button("Edit Profile", key="cu_edit_profile",
+                         use_container_width=True):
+                st.session_state["ep_first"] = user["first"]
+                st.session_state["ep_last"] = user["last"]
+                st.session_state["ep_new"] = ""
+                st.session_state["ep_retype"] = ""
+                edit_profile_dialog()
 
     with st.container(key="topbar_box"):
 
@@ -309,10 +340,67 @@ def render_topbar():
                 unsafe_allow_html=True
             )
 
-            if st.button("Log out", key="cu_logout",
-                         use_container_width=True):
-                auth.logout()
-                st.rerun()
+    notice = st.session_state.pop("cu_profile_saved", None)
+
+    if notice:
+        st.toast(notice)
+
+@st.dialog("Edit Profile", width="medium")
+def edit_profile_dialog():
+
+    st.markdown(CSS, unsafe_allow_html=True)
+
+    user = auth.current_user()
+
+    if not user:
+        st.rerun()
+
+    error = st.session_state.pop("ep_error", None)
+
+    if error:
+        st.markdown(f'<div class="lg-error">{html.escape(error)}</div>',
+                    unsafe_allow_html=True)
+
+    with st.form("cu_edit_form", border=False):
+
+        c1, c2 = st.columns(2)
+
+        with c1:
+            first = st.text_input("First Name", key="ep_first")
+
+        with c2:
+            last = st.text_input("Last Name", key="ep_last")
+
+        new_password = st.text_input(
+            "New Password", type="password", key="ep_new",
+            help="Leave empty to keep your current password."
+        )
+
+        retype = st.text_input(
+            "Retype Password", type="password", key="ep_retype"
+        )
+
+        go = st.form_submit_button("Save Changes", use_container_width=True)
+
+    if go:
+        if new_password != retype:
+            st.session_state["ep_error"] = "The two passwords do not match."
+            st.rerun(scope="fragment")
+
+        ok, message, updated = auth.update_profile(
+            user["id"], first, last, new_password or None
+        )
+
+        if not ok:
+            st.session_state["ep_error"] = message
+            st.rerun(scope="fragment")
+
+        st.session_state["customer_user"] = updated
+
+        st.session_state["new_laundry_first_name"] = updated["first"]
+        st.session_state["new_laundry_last_name"] = updated["last"]
+        st.session_state["cu_profile_saved"] = "Profile updated."
+        st.rerun()
 
 
 CLICK_CATCHER = """
