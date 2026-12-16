@@ -1,3 +1,9 @@
+"""Customer website: login / register pop-up, profile in the header and the
+"login first" lock of the New Laundry page.
+
+Lives in the project ROOT (next to customer_auth.py).
+"""
+
 import base64
 import html
 from pathlib import Path
@@ -328,12 +334,12 @@ CLICK_CATCHER = """
 """
 
 
-def banner(message, sub=""):
+def banner(message, sub="", icon="🔒"):
 
     sub_html = f'<div class="cu-lock-sub">{html.escape(sub)}</div>' if sub else ""
 
     st.markdown(
-        '<div class="cu-lock"><div class="cu-lock-icon">🔒</div><div>'
+        f'<div class="cu-lock"><div class="cu-lock-icon">{icon}</div><div>'
         f'<div class="cu-lock-text">{html.escape(message)}</div>{sub_html}'
         '</div></div>',
         unsafe_allow_html=True
@@ -354,18 +360,25 @@ def render_new_laundry(place_order):
         place_order.render()
         return
 
-    banner(block[1], "You can look around, but you need an account to send "
-                     "a laundry order.")
+    kind, message = block
 
-    with st.container(key="cu_open_login"):
-        if st.button("Log In / Sign Up", key="cu_banner_login",
-                     use_container_width=True):
-            open_login()
+    if kind == "login":
+        banner(message, "You can look around, but you need an account to "
+                        "send a laundry order.")
+
+        with st.container(key="cu_open_login"):
+            if st.button("Log In / Sign Up", key="cu_banner_login",
+                         use_container_width=True):
+                open_login()
+    else:
+        banner(message, icon="🌙" if kind == "closed" else "⏳")
 
     with st.container(key="cu_hidden_login"):
         if st.button("login", key="cu_hidden_login_btn"):
-            st.toast("Login first before fill up")
-            open_login()
+            st.toast(message)
+
+            if kind == "login":
+                open_login()
 
     with st.container(key="cu_hidden_js"):
         components.html(CLICK_CATCHER, height=0)

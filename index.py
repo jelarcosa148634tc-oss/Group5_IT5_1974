@@ -37,7 +37,8 @@ load_styles()
 initialize_db()
 
 customer_auth.ensure_tables()
-customer_auth.restore_session()     # stay logged in after a browser refresh
+customer_auth.expire_overdue()     # 7:00 PM requests are closed
+customer_auth.restore_session()    # stay logged in after a browser refresh
 
 
 def get_image_data(filename):
@@ -69,6 +70,10 @@ if "customer_navigation" not in st.session_state:
     st.session_state["customer_navigation"] = "Dashboard"
 
 
+# =====================================================
+# CUSTOMER SIDEBAR
+# (this app is for customers only: Staff and Admin use portal.py)
+# =====================================================
 
 if logo_file:
 
@@ -161,6 +166,7 @@ for index, (label, filename) in enumerate(navigation_items):
     background = "#BFEAF5" if active else "transparent"
     text_color = "#10132F" if active else "#FFFFFF"
 
+    # same position for every navigation button
     icon_left = "14px"
     text_left = "52px"
 
@@ -252,6 +258,10 @@ for index, (label, filename) in enumerate(
         args=(label,)
     )
 
+
+# =====================================================
+# MAIN PAGE CONTENT
+# =====================================================
 
 customer_ui.render_topbar()
 

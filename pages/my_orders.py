@@ -379,6 +379,7 @@ STATUS_STYLES = {
     "Ready for Pickup": ("#DCF5E6", "#14633B"),
     "Claimed": ("#DCF5E6", "#14633B"),
     "Cancelled": ("#FDE8E7", "#991B1B"),
+    "Expired": ("#FEF3C7", "#92400E"),
 }
 
 
@@ -749,6 +750,13 @@ def render_order_card(order, show_actions=False):
     notes = order[8]
     created_at = order[9]
     status = order[10]
+
+    order_expired = (
+        status == "Cancelled" and customer_auth.is_expired(order[0])
+    )
+
+    if order_expired:
+        status = "Expired"
     payment_status = order[11]
 
     payment_method = (
@@ -912,8 +920,17 @@ def render_order_card(order, show_actions=False):
         elif status == "Online Order Submitted":
             details += (
                 '<div class="oc-callout warn">'
-                'Please bring your laundry to the shop '
-                'and present your order reference.</div>'
+                'Please bring your laundry to the shop before '
+                '7:00 PM today and present your order reference. '
+                'This request expires at 7:00 PM.</div>'
+            )
+
+        elif status == "Expired":
+            details += (
+                '<div class="oc-callout warn">'
+                'This request expired because the laundry was not brought '
+                'to the shop before 7:00 PM. Please send a new order '
+                'tomorrow, before 7:00 PM.</div>'
             )
 
         st.markdown(details, unsafe_allow_html=True)

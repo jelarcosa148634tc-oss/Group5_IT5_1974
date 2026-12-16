@@ -378,11 +378,72 @@ def my_orders():
     return [order for order in get_orders() if order[0] in mine]
 
 
-def order_block():
-    """None if the customer may send an order, otherwise (kind, message).
-    (Next step: the one-order-at-a-time rule and the 7:00 PM closing time.)"""
+def exclude_expired(orders):
+    """Hide expired online requests (used by the admin/staff portal)."""
+
+    gone = expired_ids()
+
+    if not gone:
+        return orders
+
+    return [order for order in orders if order[0] not in gone]
+
+
+def expiry_text(order_id):
+    """Receipt text: closing time + when this request expires."""
+
+    ensure_tables()
+
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT expires_at FROM customer_orders WHERE order_id = ?",
+            (order_id,)
+        ).fetchone()
+
+    if not row:
+        return ""
+
+    when = datetime.strptime(row[0], FMT)
+
+    return (
+        f"Store open until {CLOSING_TEXT}. Bring your laundry to the shop "
+        f"before this request expires today at "
+        f"{when.strftime('%I:%M %p').lstrip('0')} "
+        f"({when.strftime('%b %d, %Y')})."
+    )
+
+
+def pending_order():
+    """The customer's own order id that is still waiting for drop-off."""
+
+    for order in my_orders():
+        if order[10] == "Online Order Submitted":
+            return order[0]
+
+    return None
+
+
+def order_block(now=None):
+    """None if the customer may send an order, otherwise (kind, message)."""
 
     if not current_user():
         return ("login", "Login first before fill up")
+
+    if not store_is_open(now):
+        return (
+            "closed",
+            f"The store is closed (it closes at {CLOSING_TEXT}). "
+            f"You can send a new order again tomorrow, before {CLOSING_TEXT}."
+        )
+
+    waiting = pending_order()
+
+    if waiting:
+        return (
+            "pending",
+            f"You already sent an order (IWYWH-{int(waiting):04d}). Please bring your "
+            f"laundry to the shop before {CLOSING_TEXT} today. You can send "
+            f"another order after the staff received your laundry."
+        )
 
     return None

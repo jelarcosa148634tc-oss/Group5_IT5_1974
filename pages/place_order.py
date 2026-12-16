@@ -357,6 +357,11 @@ def render_order_submitted(order_id):
 
         st.success("Your laundry order has been submitted!")
 
+        receipt_note = html.escape(
+            customer_auth.expiry_text(int(order_id))
+            or f"Store open until {customer_auth.CLOSING_TEXT}."
+        )
+
         st.markdown(
             f"""
             <div style="
@@ -380,6 +385,11 @@ def render_order_submitted(order_id):
                 <div style="color: #64748B; font-size: 15px;">
                     Present this reference to our staff.
                 </div>
+                <div style="color: #92400E; background: #FEF3C7;
+                    border-radius: 8px; padding: 8px 10px; margin-top: 12px;
+                    font-size: 14px;">
+                    {receipt_note}
+                </div>
             </div>
             """,
             unsafe_allow_html=True
@@ -390,13 +400,19 @@ def render_order_submitted(order_id):
             "price after weighing your laundry."
         )
 
-        st.button(
-            "Place Another Order",
-            key="new_laundry_place_another",
-            on_click=start_new_order,
-            type="primary",
-            use_container_width=True
-        )
+        if customer_auth.order_block():
+            st.warning(
+                "You can send another order after the staff received your "
+                "laundry at the shop."
+            )
+        else:
+            st.button(
+                "Place Another Order",
+                key="new_laundry_place_another",
+                on_click=start_new_order,
+                type="primary",
+                use_container_width=True
+            )
 
 
 def toggle_state(state_key):
