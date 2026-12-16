@@ -218,6 +218,7 @@ def render():
             o for o in day_orders if o[11] == "Paid"
         ]
         day_revenue = sum((o[7] or 0) for o in paid_that_day)
+        cancelled_n, cancelled_total = ui.cancelled_value(day_orders)
 
         when = (
             f"today, {day_text(today)}" if selected_day == today
@@ -230,6 +231,10 @@ def render():
                 f'<div class="rv-value">{ui.peso(day_revenue)}</div>'
                 f'<div class="rv-note">From orders submitted {when} · '
                 f'{len(paid_that_day)} paid order(s)</div>'
+                '<div class="rv-note" style="margin-top:10px;color:#991B1B;'
+                'font-weight:700;">'
+                f'Cancelled: {cancelled_n} order(s) · '
+                f'{ui.peso(cancelled_total)} (estimated, not earned)</div>'
                 '<div class="rv-note" style="margin-top:8px;font-size:14px;">'
                 f'All-time total: {ui.peso(total_revenue)}</div>',
                 unsafe_allow_html=True

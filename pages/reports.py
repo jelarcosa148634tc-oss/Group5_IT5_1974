@@ -83,6 +83,7 @@ PALETTE = [
 ]
 
 BAR_COLOR = "#FB9F61"
+CANCEL_COLOR = "#DC2626"
 
 REPORT_CSS = """<style>
 .rp-card {
@@ -100,6 +101,9 @@ REPORT_CSS = """<style>
 }
 .rp-sub { color: #5B6573; font-size: 15px; margin: 6px 0 10px 0; }
 .rp-chart svg { width: 100%; height: auto; display: block; }
+.rp-legend { display: grid; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #E5EAF1; }
+.rp-key { display: flex; gap: 12px; align-items: flex-start; color: #1F2937; font-size: 16px; line-height: 1.45; }
+.rp-dot { width: 18px; height: 18px; border-radius: 5px; flex: none; margin-top: 3px; }
 .pie-grid {
     display: grid; gap: 18px;
     grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
@@ -178,7 +182,8 @@ def nice_step(max_value, ticks=5):
     return 10 * magnitude
 
 
-def bar_chart_svg(labels, values, empty_text="No completed sales yet."):
+def bar_chart_svg(labels, values, empty_text="No completed sales yet.",
+                  values2=None):
     """Vertical bar chart with peso gridlines. Returns an SVG string."""
 
     width, height = 920, 330
@@ -187,7 +192,8 @@ def bar_chart_svg(labels, values, empty_text="No completed sales yet."):
     if len(labels) > 12:
         top = 66  
 
-    max_value = max(values) if values else 0
+    two = values2 is not None
+    max_value = max((values or [0]) + (values2 or [0]))
     step = nice_step(max_value)
     top_value = step * max(1, math.ceil(max_value / step)) if max_value > 0 else step * 4
 
@@ -215,37 +221,49 @@ def bar_chart_svg(labels, values, empty_text="No completed sales yet."):
 
     count = max(1, len(labels))
     slot = plot_w / count
-    bar_w = min(54, slot * 0.62)
-    show_values = count <= 12
+    bar_w = min(54, slot * 0.62) if not two else min(34, slot * 0.36)
+    show_values = count <= (12 if not two else 8)
     label_size = 13 if count <= 12 else (11 if count <= 20 else 10)
 
-    for index, (label, value) in enumerate(zip(labels, values)):
-
-        cx = left + slot * index + slot / 2
+    def draw_bar(cx, value, color, text_color, label, kind):
         bar_h = (value / top_value) * plot_h if top_value else 0
         x = cx - bar_w / 2
         y = top + plot_h - bar_h
 
-        if value > 0:
+        if value <= 0:
+            return
+
+        parts.append(
+            f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" '
+            f'height="{bar_h:.1f}" rx="5" fill="{color}">'
+            f'<title>{esc(label)} ({kind}): ₱{value:,.2f}</title></rect>'
+        )
+
+        if show_values:
             parts.append(
-                f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" '
-                f'height="{bar_h:.1f}" rx="5" fill="{BAR_COLOR}">'
-                f'<title>{esc(label)}: ₱{value:,.2f}</title></rect>'
+                f'<text x="{cx:.1f}" y="{y - 6:.1f}" text-anchor="middle" '
+                f'font-size="12" font-weight="800" fill="{text_color}">'
+                f'₱{value:,.0f}</text>'
+            )
+        else:
+            parts.append(
+                f'<text transform="translate({cx + 4:.1f} {y - 6:.1f}) '
+                f'rotate(-90)" text-anchor="start" font-size="12" '
+                f'font-weight="800" fill="{text_color}">'
+                f'₱{value:,.0f}</text>'
             )
 
-            if show_values:
-                parts.append(
-                    f'<text x="{cx:.1f}" y="{y - 6:.1f}" text-anchor="middle" '
-                    f'font-size="12" font-weight="700" fill="#9A3F08">'
-                    f'₱{value:,.0f}</text>'
-                )
-            else:
-                parts.append(
-                    f'<text transform="translate({cx + 4:.1f} {y - 6:.1f}) '
-                    f'rotate(-90)" text-anchor="start" font-size="12" '
-                    f'font-weight="700" fill="#9A3F08">'
-                    f'₱{value:,.0f}</text>'
-                )
+    for index, (label, value) in enumerate(zip(labels, values)):
+
+        cx = left + slot * index + slot / 2
+
+        if two:
+            gap = bar_w / 2 + 2
+            draw_bar(cx - gap, value, BAR_COLOR, "#9A3F08", label, "Paid")
+            draw_bar(cx + gap, values2[index], CANCEL_COLOR, "#991B1B",
+                     label, "Cancelled")
+        else:
+            draw_bar(cx, value, BAR_COLOR, "#9A3F08", label, "Paid")
 
         parts.append(
             f'<text x="{cx:.1f}" y="{height - bottom + 22}" text-anchor="middle" '
@@ -359,15 +377,24 @@ def parse_order_datetime(order):
     return None, False
 
 
-def completed_sales_series(orders, period, today=None, custom_range=None):
+def completed_sales_series(orders, period, today=None, custom_range=None,
+                           mode="paid"):
     """Completed (Claimed) sales grouped for the chosen period.
     Returns (title, subtitle, labels, values)."""
 
     today = today or date.today()
-    completed = [o for o in orders if o[10] == "Claimed"]
+    if mode == "cancelled":
+        completed = [o for o in orders if o[10] == "Cancelled"]
 
-    def amount(order):
-        return float(order[7] or 0)
+        def amount(order):
+            return ui.cancelled_value([order])[1]
+
+    else:
+        completed = [o for o in orders
+                     if o[11] == "Paid" and o[10] != "Cancelled"]
+
+        def amount(order):
+            return float(order[7] or 0)
 
     if period == "Today":
 
@@ -490,7 +517,7 @@ def completed_sales_series(orders, period, today=None, custom_range=None):
 
             for _ in range(months):
                 keys.append((year, month))
-                labels.append(f"{calendar.month_abbr[month]} {str(year)[2:]}")
+                labels.append(f"{calendar.month_abbr[month]} {year}")
                 month += 1
                 if month > 12:
                     month, year = 1, year + 1
@@ -550,7 +577,7 @@ def completed_sales_series(orders, period, today=None, custom_range=None):
 
     for _ in range(months):
         keys.append((year, month))
-        labels.append(f"{calendar.month_abbr[month]} {str(year)[2:]}")
+        labels.append(f"{calendar.month_abbr[month]} {year}")
         month += 1
         if month > 12:
             month, year = 1, year + 1
@@ -865,19 +892,41 @@ def render():
         },
     ])
 
+    source = all_orders if period == "All Time" else orders
+
     title, subtitle, labels, values = completed_sales_series(
-        all_orders if period == "All Time" else orders, period,
-        custom_range=custom_range
+        source, period, custom_range=custom_range, mode="paid"
     )
-    completed_sales = sum(values)
+    cancel_labels, cancel_values = completed_sales_series(
+        source, period, custom_range=custom_range, mode="cancelled"
+    )[2:]
+
+    paid_sales = sum(values)
+    cancelled_n, cancelled_total = ui.cancelled_value(source)
+    paid_n = sum(1 for o in source
+                 if o[11] == "Paid" and o[10] != "Cancelled")
 
     st.markdown(
         '<div class="rp-card">'
         f'<div class="rp-title">{esc(title)} — {esc(period_label)}</div>'
-        f'<div class="rp-sub">{esc(subtitle)} '
-        f'Completed sales: <b>{ui.peso(completed_sales)}</b> '
-        f'from {completed_orders} claimed order(s).</div>'
-        f'<div class="rp-chart">{bar_chart_svg(labels, values)}</div></div>',
+        f'<div class="rp-sub">Orange: <b style="color:#9A3F08;">'
+        f'{ui.peso(paid_sales)}</b> from {paid_n} paid order(s) · '
+        f'Red: <b style="color:#991B1B;">{ui.peso(cancelled_total)}</b> '
+        f'from {cancelled_n} cancelled order(s).</div>'
+        f'<div class="rp-chart">'
+        f'{bar_chart_svg(labels, values, values2=cancel_values)}</div>'
+        '<div class="rp-legend">'
+        f'<div class="rp-key"><span class="rp-dot" '
+        f'style="background:{BAR_COLOR};"></span><div><b>Orange bar = Paid '
+        'sales.</b> Money already received from customers. This is the '
+        '<b>same amount as Total Revenue</b>, so the bars add up to it '
+        '(it includes paid orders that are not yet claimed).</div></div>'
+        f'<div class="rp-key"><span class="rp-dot" '
+        f'style="background:{CANCEL_COLOR};"></span><div><b>Red bar = '
+        'Cancelled orders.</b> Estimated value of the orders that were '
+        'cancelled (estimated kg × service price + add-ons). This money '
+        'was <b>not earned</b> and is not part of Total Revenue.</div></div>'
+        '</div></div>',
         unsafe_allow_html=True
     )
 
