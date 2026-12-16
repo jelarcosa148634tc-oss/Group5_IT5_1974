@@ -4,7 +4,7 @@ A laundry shop management website built with **Python**, **Streamlit** and **SQL
 Customers order laundry online, staff handle the shop counter, and the admin manages
 the shop and reads the reports.
 
-> **Group 5 · IT 5 · University of Mindanao - Tagum City**
+> **Group 5 · IT 5 · University of Mindanao**
 
 ---
 
@@ -19,7 +19,6 @@ the shop and reads the reports.
 **Project Members**
 
 - Baguio, Lea T.
-- Bregole, Stephen John U.
 - Cudal, Ruel Shepherd C.
 - Guibelondo, Rymich T.
 - Gumana, Meryll Jon N.
@@ -103,10 +102,10 @@ cd Group5_IT5_1974
 pip install streamlit
 
 # 3. run the customer website
-py -m streamlit run index.py --server.port 8501
+streamlit python -m streamlit run index.py --server.port 8501
 
 # 4. in a second terminal, run the admin / staff portal
-py -m streamlit run portal.py --server.port 8502
+streamlit python -m streamlit run portal.py --server.port 8502
 ```
 
 The database and its extra tables are created automatically the first time the apps run.
@@ -114,7 +113,8 @@ The database and its extra tables are created automatically the first time the a
 ### Default admin account
 
 The single admin account is created automatically on first run. Its email and password are
-defined at the top of `auth_store.py` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`). **SAKONG SELP ILISAN NANI PAG PAG MAG SUPABASE NATA**
+defined at the top of `auth_store.py` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`). **Change them before
+using the system for real.**
 
 ### Creating a staff account
 
@@ -150,7 +150,7 @@ Group5_IT5_1974/
 └── assets/               # Logos, icons and the login background
 ```
 
-> DILI NA E PUBLIC ANG `laundry.db` SA REPO KUNG TINOOD NA CUSTOMER'S DATA(reminder ra nako ni sir basin kalimot ko ba huhu).
+> Keep `laundry.db` out of public repositories if it contains real customer data.
 
 ---
 

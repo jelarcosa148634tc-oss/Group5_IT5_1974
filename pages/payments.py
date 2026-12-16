@@ -116,6 +116,7 @@ def render_unpaid_card(order):
                     )
 
         if is_open:
+            # keyed wrapper so the form can slide open (see the CSS)
             with st.container(key=f"payopen_{order_id}"):
                 render_payment_form(order, payment_key)
 
@@ -130,6 +131,8 @@ def render_payment_form(order, payment_key):
 
     with st.form(key=f"form_{order_id}"):
 
+        # the customer may pay differently from what they chose online,
+        # so staff picks the method actually used
         preferred = column_value(order, 14, "Cash")
         method_options = [
             o["name"]
@@ -154,10 +157,7 @@ def render_payment_form(order, payment_key):
             key=f"amount_{order_id}"
         )
 
-        change = max(0, amount_received - total_amount)
-
         st.markdown(f"**Total Amount:** ₱{total_amount:,.2f}")
-        st.markdown(f"**Change:** ₱{change:,.2f}")
 
         submitted = st.form_submit_button(
             "Confirm Payment",
@@ -192,6 +192,7 @@ def render():
 [data-testid="stMain"] div[class*="st-key-open_"] button {
     height: 52px !important; min-height: 52px !important;
 }
+/* the payment form slides down and fades in when a card is opened */
 div[class*="st-key-payopen_"] {
     animation: payOpen 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
     transform-origin: top center;
@@ -201,6 +202,7 @@ div[class*="st-key-payopen_"] {
     60%  { opacity: 1; }
     100% { opacity: 1; transform: translateY(0) scale(1); }
 }
+/* the opened card gets a green glow */
 div[class*="st-key-kc_unpaid_"] {
     transition: box-shadow 0.35s ease, border-color 0.35s ease,
                 transform 0.35s ease !important;
@@ -227,7 +229,7 @@ div[class*="st-key-kc_unpaid_"]:has(div[class*="st-key-payopen_"]) {
         "Manage customer payments and payment records."
     )
 
-    period, custom_range, period_label = period_bar.render("pay")
+    period, custom_range, period_label = period_bar.render("pay", show_print=False)
 
     orders = period_bar.filter_by_period(
         get_orders(), period, custom_range=custom_range
@@ -263,6 +265,7 @@ div[class*="st-key-kc_unpaid_"]:has(div[class*="st-key-payopen_"]) {
         for order in unpaid_orders
     )
 
+    # PAYMENT SUMMARY CARDS
     ui.stat_cards([
         {
             "title": "Total Payments",
@@ -294,6 +297,7 @@ div[class*="st-key-kc_unpaid_"]:has(div[class*="st-key-payopen_"]) {
         },
     ])
 
+    # UNPAID ORDERS (Online on the left, Walk-In on the right)
 
     if not unpaid_orders:
 
@@ -322,31 +326,124 @@ div[class*="st-key-kc_unpaid_"]:has(div[class*="st-key-payopen_"]) {
                         for order in group:
                             render_unpaid_card(order)
 
-    ui.section_title("Payment History", len(paid_orders))
+    # PAYMENT HISTORY + CANCELLED ORDERS (same table design as the
+    # Recent Laundry Orders list of the dashboard)
+    st.markdown("""<style>
+.dd-title {
+    display: flex; align-items: center; gap: 10px;
+    color: #1B2430; font-size: 20px; font-weight: 800;
+}
+.dd-title::before {
+    content: ""; width: 5px; height: 22px; border-radius: 3px;
+    background: #F97316;
+}
+.dd-count { color: #374151; font-size: 16px; font-weight: 800; }
+.dd-sub { color: #374151; font-size: 15px; font-weight: 600; margin: 4px 0 0 15px; }
+.dd-table { margin-top: 14px; }
+.dd-head, .dd-row {
+    display: grid; grid-template-columns: 2.4fr 1.6fr 1.1fr 1.5fr;
+    gap: 10px; align-items: center; padding: 13px 14px;
+}
+.dd-head {
+    background: #F1F4F9; border-radius: 12px; color: #374151;
+    font-size: 13px; font-weight: 800; letter-spacing: .05em;
+    position: sticky; top: 0; z-index: 1;
+}
+.dd-row { border-bottom: 1px solid #E5E9F0; color: #111827; font-size: 16px; font-weight: 600; }
+.dd-row:hover { background: #F3F8FF; }
+.dd-ref { font-weight: 800; color: #0B1033; font-size: 16.5px; }
+.dd-cust { color: #374151; font-size: 14.5px; font-weight: 600; margin-top: 3px; }
+.dd-method { font-weight: 800; color: #111827; }
+.dd-amount { font-weight: 800; color: #166534; font-size: 17px; }
+.dd-amount.cx { color: #991B1B; }
+.dd-empty { color: #374151; font-size: 16px; font-weight: 600; padding: 26px 8px; text-align: center; }
+@media (max-width: 900px) {
+    .dd-head, .dd-row { grid-template-columns: 1.8fr 1.4fr 1fr; }
+    .dd-head div:nth-child(4), .dd-row div:nth-child(4) { display: none; }
+}
+</style>""", unsafe_allow_html=True)
 
-    if not paid_orders:
+    def title(text, count):
+        return (f'<div class="dd-title">{text} '
+                f'<span class="dd-count">({count})</span></div>')
 
-        st.info("No completed payments yet.")
+    with st.container(key="kc_payment_history"):
 
-    else:
+        st.markdown(title("Payment History", len(paid_orders)),
+                    unsafe_allow_html=True)
 
-        rows = ""
+        if not paid_orders:
 
-        for order in paid_orders:
-
-            method = column_value(order, 18, "Not recorded")
-            paid_at = column_value(order, 21, "Not available")
-
-            rows += ui.row(
-                f"{ui.ref(order[0])} — {ui.esc(order[1])}",
-                [
-                    f"Service: {ui.esc(order[4])}",
-                    f"Payment Method: {ui.esc(method)} · "
-                    f"Paid on {ui.esc(paid_at)}",
-                ],
-                ui.order_type_badge(order[0])
-                + f'<div class="k-amount">{ui.peso(order[7] or 0)}</div>'
-                + ui.payment_badge("Paid")
+            st.markdown(
+                '<div class="dd-empty">No completed payments yet.</div>',
+                unsafe_allow_html=True
             )
 
-        st.markdown(rows, unsafe_allow_html=True)
+        else:
+
+            rows = (
+                '<div class="dd-head"><div>ORDER NO.</div>'
+                '<div>PAYMENT</div><div>AMOUNT</div><div>PAID ON</div></div>'
+            )
+
+            for order in paid_orders:
+
+                method = column_value(order, 18, "Not recorded")
+                paid_at = column_value(order, 21, "Not available")
+
+                rows += (
+                    '<div class="dd-row">'
+                    f'<div><div class="dd-ref">{ui.ref(order[0])} '
+                    f'{ui.order_type_badge(order[0])}</div>'
+                    f'<div class="dd-cust">{ui.esc(order[1])} · '
+                    f'{ui.esc(order[4])}</div></div>'
+                    f'<div><div class="dd-method">{ui.esc(method)}</div>'
+                    f'<div style="margin-top:4px;">{ui.payment_badge("Paid")}'
+                    '</div></div>'
+                    f'<div class="dd-amount">{ui.peso(order[7] or 0)}</div>'
+                    f'<div>{ui.esc(paid_at)}</div>'
+                    '</div>'
+                )
+
+            with scroll_box(520):
+                st.markdown(f'<div class="dd-table">{rows}</div>',
+                            unsafe_allow_html=True)
+
+    cancelled_orders = [o for o in orders if o[10] == "Cancelled"]
+
+    with st.container(key="kc_cancelled_history"):
+
+        st.markdown(title("Cancelled Orders", len(cancelled_orders)),
+                    unsafe_allow_html=True)
+
+        if not cancelled_orders:
+
+            st.markdown(
+                '<div class="dd-empty">No cancelled orders.</div>',
+                unsafe_allow_html=True
+            )
+
+        else:
+
+            rows = (
+                '<div class="dd-head"><div>ORDER NO.</div>'
+                '<div>CUSTOMER</div><div>AMOUNT</div><div>SUBMITTED</div></div>'
+            )
+
+            for order in cancelled_orders:
+
+                rows += (
+                    '<div class="dd-row">'
+                    f'<div><div class="dd-ref">{ui.ref(order[0])} '
+                    f'{ui.order_type_badge(order[0])}</div>'
+                    f'<div class="dd-cust">{ui.esc(order[4])} · '
+                    f'{ui.status_badge("Cancelled")}</div></div>'
+                    f'<div class="dd-method">{ui.esc(order[1])}</div>'
+                    f'<div class="dd-amount cx">{ui.peso(order[7] or 0)}</div>'
+                    f'<div>{ui.esc(order[9])}</div>'
+                    '</div>'
+                )
+
+            with scroll_box(420):
+                st.markdown(f'<div class="dd-table">{rows}</div>',
+                            unsafe_allow_html=True)
