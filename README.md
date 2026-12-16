@@ -20,6 +20,7 @@ the shop and reads the reports.
 
 - Baguio, Lea T.
 - Cudal, Ruel Shepherd C.
+- Bregole, Stephen John U.
 - Guibelondo, Rymich T.
 - Gumana, Meryll Jon N.
 - Saldo, Roadilyn T.
@@ -30,8 +31,8 @@ the shop and reads the reports.
 
 | App | Who uses it | Command |
 |-----|-------------|---------|
-| **Customer website** | Customers | `python -m streamlit run index.py --server.port 8501` |
-| **Admin / Staff portal** | Shop staff and the admin | `python -m streamlit run portal.py --server.port 8502` |
+| **Customer website** | Customers | `py -m streamlit run index.py --server.port 8501` |
+| **Admin / Staff portal** | Shop staff and the admin | `py -m streamlit run portal.py --server.port 8502` |
 
 Both apps read and write the same SQLite database (`laundry.db`), so an order placed by a
 customer shows up for staff and admin right away.
@@ -102,10 +103,10 @@ cd Group5_IT5_1974
 pip install streamlit
 
 # 3. run the customer website
-streamlit python -m streamlit run index.py --server.port 8501
+py -m streamlit run index.py --server.port 8501
 
 # 4. in a second terminal, run the admin / staff portal
-streamlit python -m streamlit run portal.py --server.port 8502
+py -m streamlit run portal.py --server.port 8502
 ```
 
 The database and its extra tables are created automatically the first time the apps run.
