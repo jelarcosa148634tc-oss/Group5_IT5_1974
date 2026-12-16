@@ -3,14 +3,13 @@ import html
 import streamlit as st
 
 from database import get_all_services, create_order
+import customer_auth
 import options_store as store
 
 
 def load_new_laundry_css():
     st.markdown(
         """<style>
-/* The big blue card from styles.py becomes an invisible wrapper.
-   The key is kept so the button/input rules in styles.py still apply. */
 div.st-key-new_laundry_card {
     background: transparent !important;
     border: none !important;
@@ -18,7 +17,6 @@ div.st-key-new_laundry_card {
     padding: 0 !important;
 }
 
-/* ---------- Section cards ---------- */
 [class*="st-key-nl_section_"],
 .st-key-nl_summary {
     background: #FFFFFF;
@@ -32,7 +30,6 @@ div.st-key-new_laundry_card {
     padding: 20px 22px;
 }
 
-/* Keep the whole Order Summary column on screen while scrolling */
 [data-testid="stColumn"]:has(.st-key-nl_summary),
 [data-testid="column"]:has(.st-key-nl_summary) {
     position: sticky;
@@ -40,7 +37,6 @@ div.st-key-new_laundry_card {
     align-self: flex-start;
 }
 
-/* ---------- Section header ---------- */
 .nl-head {
     display: flex;
     align-items: center;
@@ -83,7 +79,6 @@ div.st-key-new_laundry_card {
     margin: 10px 0 0 0;
 }
 
-/* ---------- Inputs ---------- */
 .st-key-new_laundry_card [data-testid="stWidgetLabel"] p {
     font-weight: 600;
     font-size: 15px !important;
@@ -115,7 +110,6 @@ div.st-key-new_laundry_card {
     background-color: #EAF5FC;
 }
 
-/* ---------- Selectable cards (services, add-ons, payment) ---------- */
 .svc-card {
     position: relative;
     background: #FFFFFF;
@@ -180,7 +174,6 @@ div.st-key-new_laundry_card {
     margin-top: 6px;
 }
 
-/* Services that were switched off by the admin: visible but blurred */
 .svc-wrap {
     position: relative;
 }
@@ -227,7 +220,6 @@ div.st-key-new_laundry_card {
     margin-top: 4px;
 }
 
-/* Buttons under the cards */
 [class*="st-key-choose_service_"] button,
 [class*="st-key-addon_btn_"] button,
 [class*="st-key-pay_btn_"] button {
@@ -269,7 +261,6 @@ div.st-key-new_laundry_card {
     background-color: #BFEAF5 !important;
 }
 
-/* ---------- Order summary ---------- */
 .nl-receipt {
     max-height: 190px;
     overflow-y: auto;
@@ -601,6 +592,12 @@ def render():
         st.session_state["payment_preference_choice"] = ""
 
     selected_addons = []
+
+    account = customer_auth.current_user()
+
+    if account:
+        st.session_state.setdefault("new_laundry_first_name", account["first"])
+        st.session_state.setdefault("new_laundry_last_name", account["last"])
 
     with st.container(key="new_laundry_card"):
 
@@ -958,7 +955,12 @@ def render():
 
                 if submitted:
 
-                    if not first_name.strip():
+                    block = customer_auth.order_block()
+
+                    if block:
+                        st.error(block[1])
+
+                    elif not first_name.strip():
                         st.error("Please enter your first name.")
 
                     elif not last_name.strip():
@@ -975,7 +977,6 @@ def render():
                         new_order_id = None
 
                         try:
-
                             new_order_id = create_order(
                                 customer_name=customer_name.strip(),
                                 contact=contact.strip(),
@@ -988,6 +989,10 @@ def render():
                                 payment_preference=payment_preference,
                                 customer_location=customer_location.strip(),
                                 add_ons=selected_addons
+                            )
+
+                            customer_auth.link_order(
+                                new_order_id, customer_auth.current_user()["id"]
                             )
 
                             st.session_state["submitted_order_id"] = (

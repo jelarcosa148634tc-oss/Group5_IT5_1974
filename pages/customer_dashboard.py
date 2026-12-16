@@ -4,7 +4,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from database import get_orders
+import customer_auth
 
 NAV_KEY = "customer_navigation"
 
@@ -168,7 +168,7 @@ def render():
 
     st.title("Dashboard")
 
-    orders = get_orders()
+    orders = customer_auth.my_orders()
 
     total_new = sum(o[10] == "Online Order Submitted" for o in orders)
     total_active = sum(o[10] not in ["Cancelled", "Claimed"] for o in orders)

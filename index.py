@@ -4,6 +4,8 @@ from pathlib import Path
 
 from styles import load_styles
 from database import initialize_db
+import customer_auth
+import customer_ui
 
 from pages import (
     customer_dashboard,
@@ -34,6 +36,9 @@ st.set_page_config(
 load_styles()
 initialize_db()
 
+customer_auth.ensure_tables()
+customer_auth.restore_session()     # stay logged in after a browser refresh
+
 
 def get_image_data(filename):
     image_path = Path("assets") / filename
@@ -62,6 +67,8 @@ def navigate_to(page):
 
 if "customer_navigation" not in st.session_state:
     st.session_state["customer_navigation"] = "Dashboard"
+
+
 
 if logo_file:
 
@@ -122,6 +129,18 @@ css = """
     gap: 0.35rem;
 }
 
+[data-testid="stSidebar"],
+[data-testid="stSidebarContent"],
+[data-testid="stSidebarUserContent"] {
+    overflow-x: clip !important;
+}
+
+[data-testid="stSidebar"] button,
+[data-testid="stSidebar"] button > div {
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+}
+
 [data-testid="stSidebarCollapseButton"],
 [data-testid="stSidebarCollapsedControl"],
 [data-testid="stExpandSidebarButton"],
@@ -142,8 +161,8 @@ for index, (label, filename) in enumerate(navigation_items):
     background = "#BFEAF5" if active else "transparent"
     text_color = "#10132F" if active else "#FFFFFF"
 
-    icon_left = "14px" if index == 0 else "38px"
-    text_left = "48px" if index == 0 else "72px"
+    icon_left = "14px"
+    text_left = "52px"
 
     css += f"""
     .st-key-sidebar_nav_{index} {{
@@ -233,19 +252,19 @@ for index, (label, filename) in enumerate(
         args=(label,)
     )
 
+
+customer_ui.render_topbar()
+
 page = st.session_state["customer_navigation"]
 
 if page == "Dashboard":
     customer_dashboard.render()
 
 elif page == "New Laundry":
-    place_order.render()
+    customer_ui.render_new_laundry(place_order)
 
-elif page == "Active Orders":
-    my_orders.render(page)
+elif not customer_auth.current_user():
+    customer_ui.guest_prompt(page)
 
-elif page == "Payment":
-    my_orders.render(page)
-
-elif page == "Today's Order":
+else:
     my_orders.render(page)
