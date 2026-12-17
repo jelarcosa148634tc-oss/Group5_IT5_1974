@@ -45,20 +45,26 @@ customer shows up for staff and admin right away.
 - **Customer accounts**: sign up with First Name, Last Name, Gmail and Password, and log in from a
   pop-up in the middle of the screen. Visitors can browse the website, but the New Laundry form is
   locked and shows *"Login first before fill up"*
+- **Dashboard**: visitors see a landing page with the live *Today's Laundry Queue*, how it works and
+  the services with their prices. Logged in customers see their stat cards, a welcome banner with
+  the store status, and a progress tracker for their active orders
+- **New Laundry**: choose a service, washing preferences (detergent, separate whites and colors),
+  additional services (add-ons) and a payment preference, with a sticky order summary. The First
+  Name and Last Name come from the account and are locked
 - **One order at a time**: after sending an order, the customer must bring the laundry to the shop
   before sending another one
 - **7:00 PM closing time**: the store closes at 7:00 PM. An order that is not brought to the shop
   before 7:00 PM expires, is shown as *Expired* to the customer, and is not counted by staff or
-  admin. After 7:00 PM no new order can be sent. The receipt shows the closing time and the
-  expiry time
-- **Header profile**: the customer's First Name and Last Name with an **Edit Profile** pop-up
-  (First Name, Last Name, New Password, Retype Password) and a **Log out** button in the sidebar
-- **Dashboard** with an overview of the customer's own orders
-- **New Laundry**: choose a service, washing preferences (detergent, separate whites and
-  colors), additional services (add-ons) and a payment preference, with a sticky order summary
-- **Active Orders**: track the order status, edit or cancel while it is still unpaid
-- **Payment**: Unpaid / Paid views
-- **Today's Order**
+  admin. After 7:00 PM no new order can be sent
+- **Order ticket**: after submitting, a ticket shows the order reference, the order details, the
+  estimated total, and the closing and expiry time
+- **Active Orders**: track the order status, edit or cancel while it is still unpaid. Editing
+  includes the add-ons, with an estimated total that updates while choosing
+- **Payment**: Unpaid / Paid views. The amount is an estimate until the staff weighs the laundry,
+  then it shows the final amount recorded by the staff
+- **Today's Order**: a public queue of the shop's orders today, open to visitors, without customer names
+- **Header profile**: the customer's First Name and Last Name, an **Edit Profile** pop-up (First Name,
+  Last Name, New Password, Retype Password) and a **Log out** button at the bottom of the sidebar
 - Services that the admin turned off stay visible but **blurred and not selectable**; when every
   service is off, online ordering shows as closed
 
@@ -70,33 +76,32 @@ customer shows up for staff and admin right away.
   changes their mind (with a confirmation step), plus **New Walk-In Order** for customers who come
   without ordering online (numbered `WALK-IN-001`, restarting every day)
 - **Payments**: unpaid orders split into Online and Walk-In, a **Report Period** filter, record the
-  actual payment method, cancel an order
+  actual payment method, cancel an order, Payment History and Cancelled Orders
 - **Update Order Status**: Online Orders and Walk-In Orders views, full order details
 
 ### Admin
 - **Dashboard**: business overview, *Total Recorded Revenue* per day, Order Status Overview and
   Recent Laundry Orders with a **Choose a day** selector
-- **Manage Services**: laundry services, washing preferences, additional services and payment
-  methods; add, edit, activate, deactivate or remove (removal asks for a 10-second confirmation)
+- **Manage Services**: laundry services, washing preferences, additional services (listed group by
+  group) and payment methods; add, edit, activate, deactivate or remove (removal asks for a
+  10-second confirmation). A removed service stays removed and disappears from the customer
+  website and the reports, while its old orders keep their records
 - **Manage Orders** with an Online / Walk-In filter and search
 - **Manage Staff**: generate **Staff Access Codes** and see the Staff Directory (*Lastname, Firstname*)
 - **Reports**: Report Period (Today, This Week, This Month, This Year, All Time, Custom Date),
-  a Sales Performance bar chart, pie charts (order type, services, washing preferences, each
-  add-on group, payment preference), **Refresh** and **Print Report**
+  a Sales Performance bar chart with paid sales and cancelled value, pie charts (order type,
+  services, washing preferences, each add-on group, payment preference), **Refresh** and
+  **Print Report**
 
-### Login and Accounts (Admin / Staff portal)
-- **One login form** for both roles; the account decides which pages are shown
+### Login and Accounts
+- **One login form** for admin and staff; the account decides which pages are shown
 - Exactly **one admin account** (enforced by the database)
 - Staff create their own account with **Register as Staff** (First Name, Last Name, Email,
   Password, Staff Access Code)
 - A Staff Access Code is generated by the admin, works **once** and **expires after 2 hours**
-- Passwords are stored as salted PBKDF2-SHA256 hashes, never as plain text
-- Temporary lockout after 5 wrong sign-in attempts
-
-### Login and Accounts (Customer website)
-- Customer passwords are also stored as salted PBKDF2-SHA256 hashes
-- The login stays after a browser refresh
-- Each customer only sees their own orders
+- Passwords of admin, staff and customers are stored as salted PBKDF2-SHA256 hashes, never as plain text
+- Temporary lockout after 5 wrong sign-in attempts in the portal
+- The customer login stays after a browser refresh, and each customer only sees their own orders
 
 ---
 
@@ -110,18 +115,28 @@ customer shows up for staff and admin right away.
 
 ## Getting Started
 
+1. Clone the repository and open the folder.
+
 ```bash
-# 1. clone the repository
 git clone <your-repository-url>
 cd Group5_IT5_1974
+```
 
-# 2. install the only dependency
+2. Install the only dependency.
+
+```bash
 pip install streamlit
+```
 
-# 3. run the customer website
+3. Run the customer website.
+
+```bash
 py -m streamlit run index.py --server.port 8501
+```
 
-# 4. in a second terminal, run the admin / staff portal
+4. In a second terminal, run the admin / staff portal.
+
+```bash
 py -m streamlit run portal.py --server.port 8502
 ```
 
@@ -144,28 +159,36 @@ using the system for real.**
 
 ## Project Structure
 
-```
-Group5_IT5_1974/
-├── index.py              # Customer website (entry point)
-├── portal.py             # Admin / Staff portal: login, sidebar, routing (entry point)
-├── database.py           # SQLite connection and orders / services functions
-├── auth_store.py         # Admin and staff accounts, access codes
-├── options_store.py      # Washing preferences, add-ons, payment methods (admin managed)
-├── walkin_store.py       # Walk-in orders and their daily numbering
-├── period_bar.py         # Shared Report Period filter and Print button
-├── confirm_remove.py     # Shared confirmation and pop-up dialogs
-├── ui_kit.py             # Shared design: cards, badges, charts, CSS
-├── styles.py             # Global styles
-├── customer_auth.py      # Customer accounts, login, one-order rule, 7:00 PM expiry
-├── customer_ui.py        # Customer login pop-up, header profile, Edit Profile
-├── pages/                # Customer, staff and admin pages
-│   ├── customer_dashboard.py   place_order.py   my_orders.py
-│   ├── staff_dashboard.py   pending_orders.py   receive_laundry.py
-│   ├── payments.py          update_status.py
-│   └── admin_dashboard.py   manage_services.py  manage_options.py
-│       manage_orders.py     manage_staff.py     reports.py
-└── assets/               # Logos, icons and the login background
-```
+| File / Folder | Purpose |
+|---------------|---------|
+| `index.py` | Customer website (entry point) |
+| `portal.py` | Admin / Staff portal: login, sidebar, routing (entry point) |
+| `database.py` | SQLite connection, orders and services functions |
+| `services_guard.py` | Start-up helper that keeps removed or renamed services from coming back |
+| `auth_store.py` | Admin and staff accounts, access codes |
+| `customer_auth.py` | Customer accounts, login, one-order rule, 7:00 PM expiry, public queue |
+| `customer_ui.py` | Customer login pop-up, header profile, Edit Profile |
+| `options_store.py` | Washing preferences, add-ons, payment methods (admin managed) |
+| `walkin_store.py` | Walk-in orders and their daily numbering |
+| `period_bar.py` | Shared Report Period filter and Print button |
+| `confirm_remove.py` | Shared confirmation and pop-up dialogs |
+| `ui_kit.py` | Shared design: cards, badges, charts, CSS |
+| `styles.py` | Global styles |
+| `pages/customer_dashboard.py` | Customer: Dashboard and guest landing page |
+| `pages/place_order.py` | Customer: New Laundry and order ticket |
+| `pages/my_orders.py` | Customer: Active Orders, Payment, Today's Order |
+| `pages/staff_dashboard.py` | Staff: Dashboard |
+| `pages/pending_orders.py` | Staff: Pending Orders |
+| `pages/receive_laundry.py` | Staff: Receive Laundry and Walk-In orders |
+| `pages/payments.py` | Staff: Payments |
+| `pages/update_status.py` | Staff: Update Order Status |
+| `pages/admin_dashboard.py` | Admin: Dashboard |
+| `pages/manage_services.py` | Admin: Manage Services |
+| `pages/manage_options.py` | Admin: washing preferences, add-ons, payment methods |
+| `pages/manage_orders.py` | Admin: Manage Orders |
+| `pages/manage_staff.py` | Admin: Manage Staff |
+| `pages/reports.py` | Admin: Reports |
+| `assets/` | Logos, icons and the login background |
 
 > Keep `laundry.db` out of public repositories if it contains real customer data.
 
