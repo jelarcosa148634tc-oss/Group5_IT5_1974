@@ -402,7 +402,7 @@ def register_form():
         password = st.text_input("Password", type="password", key="reg_pass",
                                  help="At least 6 characters.")
         code = st.text_input("Staff Access Code", key="reg_code",
-                             placeholder="STAFF-XXXX-XXXX")
+                             placeholder="Ask the admin for a code")
 
         submitted = st.form_submit_button("Create Staff Account",
                                           use_container_width=True)

@@ -1,6 +1,7 @@
 import streamlit as st
 import walkin_store
 import customer_auth
+import options_store as store
 import json
 import html
 from datetime import date, datetime
@@ -130,37 +131,51 @@ def render_edit_form(order):
         default_first_name = order[1]
         default_last_name = ""
 
-    with st.form(key=f"edit_order_form_{order_id}"):
+    prefix = f"eo_{order_id}_"
+
+    def clear_state():
+        for key in list(st.session_state.keys()):
+            if str(key).startswith(prefix):
+                del st.session_state[key]
+
+    with st.container():
 
         name_col1, name_col2 = st.columns(2)
 
         with name_col1:
             first_name = st.text_input(
                 "First Name",
-                value=default_first_name
+                value=default_first_name,
+                key=prefix + "first",
+                disabled=True
             )
 
         with name_col2:
             last_name = st.text_input(
                 "Last Name",
-                value=default_last_name
+                value=default_last_name,
+                key=prefix + "last",
+                disabled=True
             )
 
         contact = st.text_input(
             "Contact Number",
-            value=order[2] or ""
+            value=order[2] or "",
+            key=prefix + "contact"
         )
 
         customer_location = st.text_input(
             "Customer Location",
-            value=order[15] if len(order) > 15 and order[15] else ""
+            value=order[15] if len(order) > 15 and order[15] else "",
+            key=prefix + "location"
         )
 
         selected_service = st.selectbox(
             "Laundry Service",
             service_options,
             index=current_service_index,
-            format_func=lambda service: service[1]
+            format_func=lambda service: service[1],
+            key=prefix + "service"
         )
 
         estimated_weight = st.number_input(
@@ -168,12 +183,14 @@ def render_edit_form(order):
             min_value=0.5,
             max_value=100.0,
             value=float(order[5]),
-            step=0.5
+            step=0.5,
+            key=prefix + "kg"
         )
 
         separate_clothes = st.checkbox(
             "Separate white and colored clothes",
-            value=bool(order[12])
+            value=bool(order[12]),
+            key=prefix + "sep"
         )
 
         detergent_options = [
@@ -189,7 +206,8 @@ def render_edit_form(order):
                 detergent_options.index(order[13])
                 if order[13] in detergent_options
                 else 0
-            )
+            ),
+            key=prefix + "det"
         )
 
         payment_options = ["Cash", "GCash", "Maya"]
@@ -201,30 +219,133 @@ def render_edit_form(order):
                 payment_options.index(order[14])
                 if order[14] in payment_options
                 else 0
-            )
+            ),
+            key=prefix + "pay"
         )
 
         notes = st.text_area(
             "Special Care Notes",
-            value=order[8] or ""
+            value=order[8] or "",
+            key=prefix + "notes"
         )
 
-        st.caption(
-            "Your currently selected add-ons will be retained "
-            "when you save your changes."
+        current_addons = get_addons(order)
+        current_names = {item.get("name") for item in current_addons}
+
+        st.markdown("**Selected Add-ons**")
+
+        edit_addons = []
+        listed_names = set()
+
+        all_options = store.get_options(store.ADDON)
+
+        for group in dict.fromkeys(o["group"] for o in all_options):
+
+            if group:
+                st.markdown(
+                    f'<div style="font-weight:800;color:#10132F;'
+                    f'margin:10px 0 2px 0;">{html.escape(group)}</div>',
+                    unsafe_allow_html=True
+                )
+
+            for opt in [o for o in all_options if o["group"] == group]:
+
+                is_hanger = opt["code"] == "hanger"
+                label = f"{opt['name']}  (+₱{opt['price']:,.2f})"
+
+                on_now = (
+                    "Hanger Service" in current_names if is_hanger
+                    else opt["name"] in current_names
+                )
+
+                if not opt["active"] and not on_now:
+                    continue
+
+                listed_names.add("Hanger Service" if is_hanger else opt["name"])
+
+                ticked = st.checkbox(
+                    label, value=on_now, key=f"{prefix}ao_{opt['id']}"
+                )
+
+                if not ticked:
+                    continue
+
+                if is_hanger:
+                    mode = st.radio(
+                        "Hanger Service Option",
+                        ["Per Piece (+₱5 each)", "Per Load (+₱30)"],
+                        key=prefix + "hanger_mode", horizontal=True
+                    )
+
+                    if mode.startswith("Per Piece"):
+                        old = next((i for i in current_addons
+                                    if i.get("name") == "Hanger Service"
+                                    and float(i.get("price", 0)) == 5.0), None)
+                        qty = st.number_input(
+                            "Number of Clothes", min_value=1, max_value=100,
+                            value=int(old["quantity"]) if old else 1,
+                            step=1, key=prefix + "hanger_qty"
+                        )
+                        edit_addons.append({"name": "Hanger Service",
+                                            "price": 5.0, "quantity": int(qty)})
+                    else:
+                        edit_addons.append({"name": "Hanger Service",
+                                            "price": 30.0, "quantity": 1})
+                else:
+                    edit_addons.append({"name": opt["name"],
+                                        "price": float(opt["price"]),
+                                        "quantity": 1})
+
+        for item in current_addons:
+            if item.get("name") not in listed_names:
+                if st.checkbox(
+                    f"{item.get('name')}  (+₱{float(item.get('price', 0)):,.2f})",
+                    value=True,
+                    key=f"{prefix}old_{item.get('name')}"
+                ):
+                    edit_addons.append(item)
+
+        addons_total = sum(
+            float(i.get("price", 0)) * int(i.get("quantity", 1))
+            for i in edit_addons
+        )
+
+        service_price = float(selected_service[3] or 0)
+        service_total = service_price * float(estimated_weight)
+
+        st.markdown(
+            '<div style="background:#10132F;color:#FFFFFF;border-radius:14px;'
+            'padding:14px 18px;margin:14px 0 6px 0;">'
+            '<div style="display:flex;justify-content:space-between;'
+            'font-size:15px;font-weight:600;"><span>Service '
+            f'({float(estimated_weight):g} kg × ₱{service_price:,.2f})</span>'
+            f'<span>₱{service_total:,.2f}</span></div>'
+            '<div style="display:flex;justify-content:space-between;'
+            'font-size:15px;font-weight:600;margin-top:4px;">'
+            f'<span>Add-ons ({len(edit_addons)})</span>'
+            f'<span>₱{addons_total:,.2f}</span></div>'
+            '<div style="display:flex;justify-content:space-between;'
+            'font-size:20px;font-weight:900;margin-top:8px;'
+            'border-top:1px solid rgba(255,255,255,.3);padding-top:8px;">'
+            '<span>Estimated Total</span>'
+            f'<span>₱{service_total + addons_total:,.2f}</span></div>'
+            '<div style="font-size:13px;opacity:.85;margin-top:6px;">'
+            'Final amount will be confirmed by staff after weighing.</div>'
+            '</div>',
+            unsafe_allow_html=True
         )
 
         save_col, discard_col = st.columns(2)
 
         with save_col:
-            submitted = st.form_submit_button(
+            submitted = st.button(
                 "Save Changes",
                 use_container_width=True,
                 key=f"save_edit_{order_id}"
             )
 
         with discard_col:
-            discarded = st.form_submit_button(
+            discarded = st.button(
                 "Discard Changes",
                 use_container_width=True,
                 key=f"discard_edit_{order_id}"
@@ -250,7 +371,7 @@ def render_edit_form(order):
                 f"{last_name.strip()}, {first_name.strip()}"
             )
 
-            existing_addons = get_addons(order)
+            existing_addons = edit_addons
 
             updated = update_order(
                 order_id=order_id,
@@ -268,6 +389,7 @@ def render_edit_form(order):
             )
 
             if updated:
+                clear_state()
                 st.session_state[edit_key] = False
                 st.rerun()
 
@@ -277,6 +399,7 @@ def render_edit_form(order):
                 )
 
     if discarded:
+        clear_state()
         st.session_state[edit_key] = False
         st.rerun()
 
