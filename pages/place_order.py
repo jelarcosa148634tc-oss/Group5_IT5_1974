@@ -1,8 +1,9 @@
 import html
+import json
 
 import streamlit as st
 
-from database import get_all_services, create_order
+from database import get_all_services, create_order, get_orders
 import customer_auth
 import options_store as store
 
@@ -349,61 +350,156 @@ def start_new_order():
         st.session_state.pop(key, None)
 
 
+TICKET_CSS = """<style>
+div.st-key-nl_section_done {
+    max-width: 600px; margin: 0 auto !important;
+    background: transparent !important; box-shadow: none !important;
+    border: none !important; padding: 0 !important;
+    overflow: visible !important;
+}
+.tk-card {
+    background: #FFFFFF; border-radius: 24px; overflow: hidden;
+    box-shadow: 0 18px 44px rgba(11,16,51,.22);
+    margin-bottom: 20px;
+}
+.tk-top {
+    background: linear-gradient(135deg, #0B1033 0%, #1B3A7A 100%);
+    color: #FFFFFF; text-align: center; padding: 26px 24px 30px 24px;
+}
+.tk-check {
+    width: 56px; height: 56px; border-radius: 50%; background: #2A9D5C;
+    color: #FFFFFF; font-size: 30px; font-weight: 900; line-height: 56px;
+    margin: 0 auto 10px auto;
+}
+.tk-head { font-size: 24px; font-weight: 900; }
+.tk-sub { font-size: 16px; font-weight: 600; color: #BFEAF5; margin-top: 2px; }
+.tk-refbox { text-align: center; padding: 20px 24px 18px 24px; }
+.tk-reflabel { color: #475569; font-size: 14px; font-weight: 800; letter-spacing: 1.2px; }
+.tk-ref { color: #168BD2; font-size: 38px; font-weight: 900; margin: 4px 0; }
+.tk-hint { color: #1F2937; font-size: 16px; font-weight: 600; }
+.tk-cut {
+    position: relative; border-top: 3px dashed #BFD3E6; margin: 0 22px;
+}
+.tk-cut::before, .tk-cut::after {
+    content: ""; position: absolute; top: -15px; width: 28px; height: 28px;
+    border-radius: 50%; background: #BFEAF5;
+}
+.tk-cut::before { left: -36px; }
+.tk-cut::after { right: -36px; }
+.tk-cut { overflow: visible; }
+.tk-body { padding: 18px 26px 6px 26px; }
+.tk-row {
+    display: flex; justify-content: space-between; gap: 16px;
+    padding: 10px 0; border-bottom: 1px dashed #D5E3EF;
+}
+.tk-k { color: #475569; font-size: 16px; font-weight: 700; }
+.tk-v { color: #0B1033; font-size: 17px; font-weight: 800; text-align: right; }
+.tk-total {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #0B1033; color: #FFFFFF; border-radius: 16px;
+    padding: 16px 20px; margin: 16px 26px 0 26px;
+}
+.tk-total span:first-child { font-size: 16px; font-weight: 700; }
+.tk-total span:last-child { font-size: 28px; font-weight: 900; }
+.tk-note {
+    background: #FEF3C7; color: #7A4A06; border-radius: 14px;
+    margin: 16px 26px 0 26px; padding: 14px 16px; font-size: 16px;
+    font-weight: 700; line-height: 1.45;
+}
+.tk-warn {
+    background: #FFFFFF; border: 2px solid #F0B429; border-left-width: 8px;
+    border-radius: 16px; padding: 16px 20px; color: #5C3B00;
+    font-size: 16px; font-weight: 800; line-height: 1.45;
+    box-shadow: 0 8px 22px rgba(11,16,51,.14);
+}
+.tk-foot {
+    color: #1F2937; font-size: 15px; font-weight: 600; text-align: center;
+    padding: 16px 26px 22px 26px;
+}
+</style>"""
+
+
 def render_order_submitted(order_id):
     """Shown after an order is created. The form is hidden, so the order
     cannot be submitted a second time by clicking again."""
 
+    order = next(
+        (o for o in get_orders() if o[0] == int(order_id)), None
+    )
+
+    st.markdown(TICKET_CSS, unsafe_allow_html=True)
+
     with st.container(key="nl_section_done"):
 
-        st.success("Your laundry order has been submitted!")
+        rows = ""
+        total = 0.0
 
-        receipt_note = html.escape(
+        if order:
+
+            price = 0.0
+
+            for service in get_all_services():
+                if service[0] == order[3]:
+                    price = float(service[3] or 0)
+
+            try:
+                add_ons = json.loads(order[16]) if order[16] else []
+            except (TypeError, ValueError):
+                add_ons = []
+
+            add_on_text = ", ".join(
+                f"{item.get('name')}"
+                + (f" ×{item['quantity']}" if int(item.get("quantity", 1)) > 1
+                   else "")
+                for item in add_ons
+            ) or "None"
+
+            total = float(order[5] or 0) * price + float(order[17] or 0)
+
+            details = [
+                ("Name", order[1]),
+                ("Service", order[4]),
+                ("Estimated Weight", f"{float(order[5]):g} kg"),
+                ("Add-ons", add_on_text),
+                ("Submitted", order[9]),
+                ("Payment", "Unpaid"),
+            ]
+
+            rows = "".join(
+                f'<div class="tk-row"><span class="tk-k">{html.escape(k)}'
+                f'</span><span class="tk-v">{html.escape(str(v))}</span></div>'
+                for k, v in details
+            )
+
+        expiry = html.escape(
             customer_auth.expiry_text(int(order_id))
             or f"Store open until {customer_auth.CLOSING_TEXT}."
         )
 
         st.markdown(
-            f"""
-            <div style="
-                background-color: #FFFFFF;
-                border: 1px solid #BFEAF5;
-                border-radius: 12px;
-                padding: 20px;
-                text-align: center;
-            ">
-                <div style="color: #64748B;">
-                    Your Order Reference
-                </div>
-                <div style="
-                    color: #168BD2;
-                    font-size: 30px;
-                    font-weight: 700;
-                    margin: 8px 0;
-                ">
-                    IWYWH-{int(order_id):04d}
-                </div>
-                <div style="color: #64748B; font-size: 15px;">
-                    Present this reference to our staff.
-                </div>
-                <div style="color: #92400E; background: #FEF3C7;
-                    border-radius: 8px; padding: 8px 10px; margin-top: 12px;
-                    font-size: 14px;">
-                    {receipt_note}
-                </div>
-            </div>
-            """,
+            '<div class="tk-card">'
+            '<div class="tk-top"><div class="tk-check">&#10003;</div>'
+            '<div class="tk-head">Order Submitted!</div>'
+            '<div class="tk-sub">Your laundry order was received.</div></div>'
+            '<div class="tk-refbox"><div class="tk-reflabel">'
+            'YOUR ORDER REFERENCE</div>'
+            f'<div class="tk-ref">IWYWH-{int(order_id):04d}</div>'
+            '<div class="tk-hint">Present this reference to our staff.</div>'
+            '</div><div class="tk-cut"></div>'
+            f'<div class="tk-body">{rows}</div>'
+            '<div class="tk-total"><span>Estimated Total</span>'
+            f'<span>₱{total:,.2f}</span></div>'
+            f'<div class="tk-note">{expiry}</div>'
+            '<div class="tk-foot">Staff will confirm the final price after '
+            'weighing your laundry.</div></div>',
             unsafe_allow_html=True
         )
 
-        st.info(
-            "Your payment is still unpaid. Staff will confirm the final "
-            "price after weighing your laundry."
-        )
-
         if customer_auth.order_block():
-            st.warning(
-                "You can send another order after the staff received your "
-                "laundry at the shop."
+            st.markdown(
+                '<div class="tk-warn">You can send another order after the '
+                'staff received your laundry at the shop.</div>',
+                unsafe_allow_html=True
             )
         else:
             st.button(
