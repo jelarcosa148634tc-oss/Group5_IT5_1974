@@ -3,7 +3,7 @@ import base64
 from pathlib import Path
 
 from styles import load_styles
-from database import initialize_db
+from services_guard import initialize_db
 import customer_auth
 import customer_ui
 
@@ -231,12 +231,21 @@ for index, (label, filename) in enumerate(navigation_items):
 css += """
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: 0.45rem; }
 .st-key-sidebar_nav_0 { margin-top: 4px; }
+[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
+    position: relative !important;
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+    padding-bottom: 90px !important;
+}
+.st-key-customer_logout {
+    position: absolute !important; left: 14px; right: 14px; bottom: 16px;
+    width: auto !important; z-index: 50;
+}
 .st-key-customer_logout button {
     background: rgba(255,255,255,.14) !important;
     border: 1px solid rgba(255,255,255,.45) !important;
     border-radius: 9px !important;
     min-height: 42px !important;
-    margin-top: 10px !important;
 }
 .st-key-customer_logout button p {
     color: #FFFFFF !important; font-size: 15px !important;
@@ -283,7 +292,6 @@ if customer_auth.current_user():
         on_click=log_out_customer
     )
 
-
 customer_ui.render_topbar()
 
 page = st.session_state["customer_navigation"]
@@ -293,6 +301,9 @@ if page == "Dashboard":
 
 elif page == "New Laundry":
     customer_ui.render_new_laundry(place_order)
+
+elif page == "Today's Order":
+    my_orders.render(page)
 
 elif not customer_auth.current_user():
     customer_ui.guest_prompt(page)

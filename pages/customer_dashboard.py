@@ -176,8 +176,7 @@ def render():
         o[11] == "Unpaid" for o in orders if o[10] != "Cancelled"
     )
 
-    today_str = date.today().strftime("%Y-%m-%d")
-    total_today = sum(str(o[9]).startswith(today_str) for o in orders)
+    total_today = len(customer_auth.todays_queue())
 
     cols = st.columns(4, gap="large")
     card_data = [
@@ -187,7 +186,7 @@ def render():
          "green_clean_clothes.png", "#1F8F4E", "#34B26B", "Active Orders"),
         ("payment", "Payment", total_payment_pending, "Pending payment orders",
          "orange_hand.png", "#C85A08", "#E8801F", "Payment"),
-        ("today", "Today's Order", total_today, "Orders submitted today",
+        ("today", "Today's Order", total_today, "Orders in the shop today",
          "red_clipboard.png", "#C62828", "#E53935", "Today's Order"),
     ]
 

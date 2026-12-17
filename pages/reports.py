@@ -622,6 +622,17 @@ def actual_payment_method(order):
     return "Cash"
 
 
+def current_service_name(order):
+    """The service's CURRENT name (by id), so a renamed service keeps all its
+    old orders under the new name instead of splitting into two."""
+
+    for service in get_all_services():
+        if service[0] == order[3]:
+            return service[1]
+
+    return order[4]
+
+
 def preference_cards(orders):
     """Pie cards built from the admin's current options, so new services /
     preferences / add-ons / payment methods appear automatically."""
@@ -636,7 +647,7 @@ def preference_cards(orders):
     service_names = [s[1] for s in get_all_services()]
     cards.append(pie_card(
         "Laundry Service", "Which service customers choose most.",
-        service_names, count_by(orders, lambda o: o[4])
+        service_names, count_by(orders, current_service_name)
     ))
 
     detergent_names = [o["name"] for o in store.get_options(store.DETERGENT)]
@@ -717,7 +728,10 @@ def render():
 
     ui.load_ui_css("admin")
 
-    all_orders = get_orders()
+    live_services = {service[0] for service in get_all_services()}
+    all_orders = [
+        order for order in get_orders() if order[3] in live_services
+    ]
 
     ui.page_header(
         "Business Reports",
@@ -971,7 +985,7 @@ def render():
 
             for order in paid_orders:
 
-                service = order[4]
+                service = current_service_name(order)
                 amount = order[7] or 0
 
                 service_revenue[service] = (

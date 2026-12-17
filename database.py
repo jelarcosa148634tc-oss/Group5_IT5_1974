@@ -15,6 +15,20 @@ def initialize_db():
 
     with connect() as conn:
 
+        has_services = conn.execute(
+            "SELECT COUNT(*) FROM services"
+        ).fetchone()[0]
+
+        if not has_services:
+
+            for service in default_services:
+
+                conn.execute("""
+                    INSERT OR IGNORE INTO services
+                    (name, description, price_per_kg)
+                    VALUES (?, ?, ?)
+                """, service)
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS services (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

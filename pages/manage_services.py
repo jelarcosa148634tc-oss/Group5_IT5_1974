@@ -14,7 +14,7 @@ from database import connect
 try:
     from pages.manage_options import render_options
 except ImportError:
-    from manage_options import render_options
+    from pages.manage_options import render_options
 
 try:
     from database import activate_service
@@ -35,25 +35,20 @@ except ImportError:
 
 
 def remove_service(service_id, name):
-    """Delete a laundry service, unless orders are still using it."""
+    """Delete a laundry service.  Old orders keep their own record (name and
+    price), but the service disappears from the list, from customers and from
+    the reports."""
 
     with connect() as conn:
-
-        in_progress = conn.execute("""
-            SELECT COUNT(*) FROM orders
-            WHERE service_id = ?
-            AND status NOT IN ('Claimed', 'Cancelled')
-        """, (service_id,)).fetchone()[0]
-
-        if in_progress:
-            return False, (
-                f"{name} cannot be removed: {in_progress} order(s) using it "
-                "are still in progress. Deactivate it instead, or remove it "
-                "after those orders are done."
-            )
-
         conn.execute("DELETE FROM services WHERE id = ?", (service_id,))
         conn.commit()
+
+        still = conn.execute(
+            "SELECT COUNT(*) FROM services WHERE id = ?", (service_id,)
+        ).fetchone()[0]
+
+    if still:
+        return False, f"{name} could not be removed. Please try again."
 
     return True, f"{name} was removed."
 
@@ -370,18 +365,7 @@ def render_services():
                             def remover(sid=service_id, sname=name):
                                 return remove_service(sid, sname)
 
-                            with connect() as conn:
-                                busy = conn.execute("""
-                                    SELECT COUNT(*) FROM orders
-                                    WHERE service_id = ?
-                                    AND status NOT IN ('Claimed', 'Cancelled')
-                                """, (service_id,)).fetchone()[0]
-
-                            if busy:
-                                confirm_remove.show_notice(remover()[1])
-
-                            else:
-                                confirm_remove.ask_to_remove(
-                                    "Laundry Service", name, remover,
-                                    "service_flash"
-                                )
+                            confirm_remove.ask_to_remove(
+                                "Laundry Service", name, remover,
+                                "service_flash"
+                            )

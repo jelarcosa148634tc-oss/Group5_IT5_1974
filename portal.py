@@ -1,10 +1,3 @@
-"""ADMIN / STAFF PORTAL  -  run with:  streamlit run portal.py
-
-One login form for both roles.  Admin and Staff accounts live in the same
-database (see auth_store.py); the role decides which pages are shown.
-The customer website stays in index.py.
-"""
-
 import base64
 import html
 import time
@@ -13,7 +6,7 @@ from pathlib import Path
 import streamlit as st
 
 from styles import load_styles
-from database import initialize_db
+from services_guard import initialize_db
 import auth_store
 import customer_auth
 import database
@@ -116,6 +109,7 @@ html body [data-testid="stMain"] div.st-key-login_card {{
 """
 
 
+
 if "auth" not in st.session_state:
     st.session_state["auth"] = None
 
@@ -133,6 +127,7 @@ def log_out():
 
     st.session_state["auth"] = None
     st.session_state["auth_view"] = "login"
+
 
 
 LOGIN_CSS = """

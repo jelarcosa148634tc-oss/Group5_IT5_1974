@@ -27,9 +27,10 @@ def logo_data():
 
     return _LOGO["url"]
 
+
 CSS = """<style>
 div.st-key-topbar_box {
-    position: fixed !important; top: 8px; right: 96px; z-index: 999990;
+    position: fixed !important; top: 8px; right: 170px; z-index: 999990;
     width: 240px;
 }
 div.st-key-topbar_bar {
@@ -38,10 +39,24 @@ div.st-key-topbar_bar {
     border-bottom: 1px solid #D5E3EF;
     box-shadow: 0 2px 10px rgba(16,19,47,.08);
 }
-div.st-key-topbar_box { top: 8px !important; }
+div.st-key-topbar_box, div.st-key-topbar_edit {
+    top: 8px !important; height: 46px !important; margin: 0 !important;
+}
+div.st-key-topbar_box > div, div.st-key-topbar_edit > div,
+div.st-key-topbar_box [data-testid="stElementContainer"],
+div.st-key-topbar_edit [data-testid="stElementContainer"],
+div.st-key-topbar_box [data-testid="stPopover"] {
+    margin: 0 !important; height: 46px !important;
+}
+div.st-key-topbar_box [data-testid="stPopover"] button,
+div.st-key-topbar_edit button,
+div.st-key-topbar_box .st-key-topbar_login button {
+    height: 46px !important; min-height: 46px !important;
+    margin: 0 !important; box-sizing: border-box !important;
+}
 html body [data-testid="stMainBlockContainer"] { padding-top: 4.5rem !important; }
 div.st-key-topbar_edit {
-    position: fixed !important; top: 8px; right: 348px; z-index: 999990;
+    position: fixed !important; top: 8px; right: 424px; z-index: 999990;
     width: 150px;
 }
 div.st-key-topbar_edit button {
@@ -55,8 +70,9 @@ div.st-key-topbar_edit button p {
 }
 div.st-key-topbar_edit button:hover { background: #1B3A7A !important; }
 div.st-key-topbar_box [data-testid="stPopover"] button::after {
-    content: "\2304"; position: absolute; right: 16px; top: 38%;
-    transform: translateY(-50%); color: #64748B; font-size: 22px; font-weight: 800;
+    content: ""; position: absolute; right: 16px; top: 50%;
+    width: 16px; height: 16px; transform: translateY(-50%);
+    background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") center/contain no-repeat;
 }
 div.st-key-topbar_box [data-testid="stPopover"] { width: 100% !important; }
 div.st-key-topbar_box [data-testid="stPopover"] button,
@@ -66,7 +82,7 @@ div.st-key-topbar_box .st-key-topbar_login button {
     background: #FFFFFF !important; border: 1px solid #C9DCEB !important;
     box-shadow: 0 4px 14px rgba(16,19,47,.12) !important;
     justify-content: flex-start !important; text-align: left !important;
-    padding: 4px 16px 4px 58px !important;
+    padding: 4px 44px 4px 58px !important;
 }
 div.st-key-topbar_box [data-testid="stPopover"] button:hover,
 div.st-key-topbar_box .st-key-topbar_login button:hover {
@@ -90,7 +106,8 @@ div.st-key-topbar_box [data-testid="stPopover"] [data-testid="stIconMaterial"] {
     display: none !important;
 }
 div.st-key-topbar_box .st-key-topbar_login button {
-    padding-left: 16px !important; justify-content: center !important;
+    padding: 4px 16px !important; justify-content: center !important;
+    text-align: center !important;
     background: #0B1033 !important; border-color: #0B1033 !important;
 }
 div.st-key-topbar_box .st-key-topbar_login button p { color: #FFFFFF !important; }
@@ -309,6 +326,13 @@ def render_topbar():
                 st.session_state["ep_retype"] = ""
                 edit_profile_dialog()
 
+    if user:
+        st.markdown(
+            f'<style>div.st-key-topbar_box [data-testid="stPopover"] button '
+            f'{{ --initials: "{html.escape(auth.initials(user))}"; }}</style>',
+            unsafe_allow_html=True
+        )
+
     with st.container(key="topbar_box"):
 
         if not user:
@@ -321,12 +345,6 @@ def render_topbar():
             return
 
         initials = html.escape(auth.initials(user))
-
-        st.markdown(
-            f'<style>div.st-key-topbar_box [data-testid="stPopover"] button '
-            f'{{ --initials: "{initials}"; }}</style>',
-            unsafe_allow_html=True
-        )
 
         with st.popover(auth.display_name(user), use_container_width=True):
 

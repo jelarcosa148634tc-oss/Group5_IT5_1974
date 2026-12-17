@@ -8,6 +8,7 @@ from datetime import date, datetime
 from database import (
     get_orders,
     get_services,
+    get_all_services,
     update_order,
     cancel_order
 )
@@ -849,10 +850,11 @@ def render_order_card(order, show_actions=False):
             else "Not yet weighed"
         )
 
+        amount_value, amount_final = amount_info(order)
+
         amount_text = (
-            f"₱{total_amount:,.2f}"
-            if total_amount is not None
-            else "To be confirmed"
+            f"₱{amount_value:,.2f}" if amount_final
+            else f"₱{amount_value:,.2f} (estimated)"
         )
 
         details = (
@@ -873,7 +875,10 @@ def render_order_card(order, show_actions=False):
                 "Payment Status",
                 badge_html(payment_status, payment_background, payment_color)
             )
-            + tile_html("Final Amount", amount_text, "hl")
+            + tile_html(
+                "Final Amount" if amount_final else "Estimated Amount",
+                amount_text, "hl"
+            )
             + '</div>'
         )
 
@@ -952,6 +957,29 @@ def column_value(order, index, default=None):
     return default
 
 
+def amount_info(order):
+    """(amount, is_final).  After staff weighs the laundry the amount is the
+    staff's real total; before that it is the estimate (estimated kg x the
+    service price + add-ons)."""
+
+    if order[7] is not None:
+        return float(order[7]), True
+
+    price = 0.0
+
+    for service in get_services():
+        if service[0] == order[3]:
+            price = float(service[3] or 0)
+
+    for service in get_all_services():
+        if service[0] == order[3]:
+            price = float(service[3] or 0)
+
+    add_ons = float(order[17] or 0) if len(order) > 17 else 0.0
+
+    return float(order[5] or 0) * price + add_ons, False
+
+
 def payment_row_html(order):
 
     order_id = order[0]
@@ -999,12 +1027,15 @@ def payment_row_html(order):
 
         badge = badge_html("Unpaid", "#FEF3C7", "#92400E")
 
-    if total_amount is not None:
-        amount = f'<div class="pay-amt">₱{float(total_amount):,.2f}</div>'
+    amount_value, amount_final = amount_info(order)
+
+    if amount_final:
+        amount = f'<div class="pay-amt">₱{amount_value:,.2f}</div>'
     else:
         amount = (
-            '<div class="pay-amt pending">'
-            'Final price to be confirmed</div>'
+            f'<div class="pay-amt">₱{amount_value:,.2f}</div>'
+            '<div class="pay-meta">Estimated · final price after weighing'
+            '</div>'
         )
 
     return (
@@ -1042,11 +1073,14 @@ def render_payment_page(orders):
     unpaid_orders = [o for o in payment_orders if o[11] != "Paid"]
 
     total_paid = sum(float(o[7] or 0) for o in paid_orders)
-    balance = sum(float(o[7] or 0) for o in unpaid_orders)
+    balance = sum(amount_info(o)[0] for o in unpaid_orders)
     awaiting_price = sum(1 for o in unpaid_orders if o[7] is None)
 
     if awaiting_price:
-        balance_note = f"{awaiting_price} order(s) waiting for the final price"
+        balance_note = (
+            f"Includes {awaiting_price} estimated order(s), "
+            "final price after weighing"
+        )
     elif unpaid_orders:
         balance_note = "Pay at the shop"
     else:
@@ -1196,11 +1230,9 @@ def render(page="Active Orders"):
         today = date.today()
         today_string = today.strftime("%Y-%m-%d")
 
-        todays_orders = [
-            order for order in orders
-            if str(order[9]).startswith(today_string)
-            and order[10] != "Cancelled"
-        ]
+        walkin_labels = walkin_store.labels()
+
+        todays_orders = customer_auth.todays_queue()
 
         todays_orders.sort(
             key=lambda order: str(order[9])
@@ -1223,7 +1255,9 @@ def render(page="Active Orders"):
             except ValueError:
                 submitted_time = str(order[9])
 
-            order_reference = f"IWYWH-{int(order_id):04d}"
+            order_reference = walkin_labels.get(
+                order_id, f"IWYWH-{int(order_id):04d}"
+            )
 
             queue_rows.append(f"""
                 <div class="queue-row">
@@ -1241,7 +1275,8 @@ def render(page="Active Orders"):
                         </div>
 
                         <div class="queue-service">
-                            {service_name} · {estimated_kg:.1f} kg
+                            {service_name} · {estimated_kg:.1f} kg ·
+                            {html.escape(str(order[10]))}
                         </div>
 
                     </div>

@@ -1,18 +1,3 @@
-"""Customer accounts for the customer website.  Lives in the project ROOT.
-
-* Visitors can look around, but they must log in before they can fill in
-  or send a laundry order.
-* A customer can have ONE waiting online order at a time.  The order is
-  valid until the store closes (7:00 PM).  If the laundry is not brought to
-  the shop by then, the request expires.  After 7:00 PM nobody can send a
-  new order (the store is closed).
-* Old orders (made before accounts existed) are NOT touched.  They stay in
-  the database for staff and admin, but they do not belong to any account.
-* Passwords are stored as salted PBKDF2-SHA256 hashes.
-
-New tables are created automatically in laundry.db - database.py is not touched.
-"""
-
 import hashlib
 import hmac
 import re
@@ -23,7 +8,7 @@ import streamlit as st
 
 from database import connect, get_orders
 
-CLOSING_HOUR = 19                       # 7:00 PM
+CLOSING_HOUR = 19                      
 CLOSING_TEXT = "7:00 PM"
 FMT = "%Y-%m-%d %H:%M:%S"
 SESSION_DAYS = 7
@@ -60,7 +45,6 @@ def display_name(user):
 def order_name(user):
     """Name used on the order: 'Lastname, Firstname'."""
     return f"{user['last']}, {user['first']}"
-
 
 def ensure_tables():
     global _READY
@@ -156,7 +140,7 @@ def authenticate(email, password):
         ).fetchone()
 
     if not row:
-        _hash(password or "", "00" * 16)       # same work, no timing hint
+        _hash(password or "", "00" * 16)       
         return None
 
     if not hmac.compare_digest(_hash(password or "", row[5]), row[4]):
@@ -387,6 +371,18 @@ def exclude_expired(orders):
         return orders
 
     return [order for order in orders if order[0] not in gone]
+
+
+def todays_queue():
+    """Today's orders of the whole shop (open to everyone, no names):
+    cancelled and expired requests are not counted."""
+
+    today = _now().strftime("%Y-%m-%d")
+
+    return [
+        order for order in exclude_expired(get_orders())
+        if str(order[9]).startswith(today) and order[10] != "Cancelled"
+    ]
 
 
 def expiry_text(order_id):

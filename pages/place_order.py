@@ -612,8 +612,8 @@ def render():
     account = customer_auth.current_user()
 
     if account:
-        st.session_state.setdefault("new_laundry_first_name", account["first"])
-        st.session_state.setdefault("new_laundry_last_name", account["last"])
+        st.session_state["new_laundry_first_name"] = account["first"]
+        st.session_state["new_laundry_last_name"] = account["last"]
 
     with st.container(key="new_laundry_card"):
 
@@ -634,14 +634,16 @@ def render():
                     first_name = st.text_input(
                         "First Name *",
                         placeholder="Enter first name",
-                        key="new_laundry_first_name"
+                        key="new_laundry_first_name",
+                        disabled=bool(account)
                     )
 
                 with name_col2:
                     last_name = st.text_input(
                         "Last Name *",
                         placeholder="Enter last name",
-                        key="new_laundry_last_name"
+                        key="new_laundry_last_name",
+                        disabled=bool(account)
                     )
 
                 customer_name = f"{last_name.strip()}, {first_name.strip()}"

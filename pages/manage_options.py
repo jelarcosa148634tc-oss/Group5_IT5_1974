@@ -140,9 +140,38 @@ div[class*="st-key-kc_opt_"] [data-testid="stExpander"] summary p {
 
     columns = st.columns(2, gap="large")
 
-    for index, opt in enumerate(options):
+    if is_addon:
+        options = sorted(
+            options, key=lambda o: (o["group"] or "zzz").lower()
+        )
+
+    last_group = object()
+    position = 0
+
+    for opt in options:
 
         oid = opt["id"]
+
+        if is_addon and (opt["group"] or "") != last_group:
+            last_group = opt["group"] or ""
+            group_total = sum(
+                1 for o in options if (o["group"] or "") == last_group
+            )
+            st.markdown(
+                '<div style="margin:22px 0 8px 0;padding:8px 14px;'
+                'background:#10132F;border-radius:10px;color:#FFFFFF;'
+                'font-size:17px;font-weight:800;display:flex;'
+                'justify-content:space-between;align-items:center;">'
+                f'<span>{ui.esc(last_group or "No group")}</span>'
+                f'<span style="font-size:14px;opacity:.85;">'
+                f'{group_total} item(s)</span></div>',
+                unsafe_allow_html=True
+            )
+            columns = st.columns(2, gap="large")
+            position = 0
+
+        index = position
+        position += 1
 
         with columns[index % 2]:
 
