@@ -54,7 +54,14 @@ div.st-key-topbar_box .st-key-topbar_login button {
     height: 46px !important; min-height: 46px !important;
     margin: 0 !important; box-sizing: border-box !important;
 }
-html body [data-testid="stMainBlockContainer"] { padding-top: 4.5rem !important; }
+html body [data-testid="stMainBlockContainer"] { padding-top: 4.4rem !important; }
+html body [data-testid="stMainBlockContainer"] h1 {
+    padding-top: 0 !important; margin-top: 0 !important;
+}
+html body [data-testid="stMainBlockContainer"]
+[data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] > style:only-child) {
+    display: none !important;
+}
 div.st-key-topbar_edit {
     position: fixed !important; top: 8px; right: 424px; z-index: 999990;
     width: 150px;
